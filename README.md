@@ -76,6 +76,21 @@ sandbox:
   customHost: true
 ```
 
+By default, enabling `sandbox` adds a tab to the endpoint page. Set
+`sandbox.presentation: drawer` to show a **Test API** button above the operation
+description. The panel includes editable parameters and JSON, cURL and JavaScript
+examples, and the API response.
+
+```yaml
+sandbox:
+  presentation: drawer
+  host: 'https://api.example.com'
+```
+
+The panel sends the request from the reader's browser. On a static HTML site,
+a cross-origin API must allow requests from the documentation site's origin
+through CORS. Build the site with a CLI and client that include this extension version.
+
 #### Preset variables in conditions
 
 The `noindex`, `filter`, and `hidden` options accept Liquid expressions in their

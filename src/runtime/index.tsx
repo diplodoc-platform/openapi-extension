@@ -1,9 +1,11 @@
-import {type FC, useEffect, useState} from 'react';
+import {type FC, Suspense, lazy, useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Sandbox} from './sandbox';
 import {getCustomHostStorageKey} from './utils';
 import './index.scss';
+
+const SandboxDrawer = lazy(() => import('./drawer'));
 
 export const Runtime: FC = () => {
     const [sandbox, setSandbox] = useState<HTMLElement | null>(null);
@@ -23,6 +25,16 @@ export const Runtime: FC = () => {
         const props = JSON.parse(decodeURIComponent(sandbox.dataset.props));
         const sandboxProps = {...props, projectName};
         const sandboxKey = props.customHost ? getCustomHostStorageKey(sandboxProps) : undefined;
+
+        if (props.presentation === 'drawer') {
+            return createPortal(
+                <Suspense fallback={null}>
+                    <SandboxDrawer {...sandboxProps} />
+                </Suspense>,
+                sandbox,
+                JSON.stringify([projectName, props.method, props.host, props.path]),
+            );
+        }
 
         return createPortal(<Sandbox key={sandboxKey} {...sandboxProps} />, sandbox);
     } catch (error) {

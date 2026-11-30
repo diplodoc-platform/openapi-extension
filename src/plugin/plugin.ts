@@ -11,10 +11,14 @@ function applyTransforms({tokens}: {tokens: Token[]}) {
 
     if (blocks.length) {
         blocks.forEach((token) => {
-            token.type = 'openapi_sandbox_block';
+            const props = load(token.content) as {presentation?: string} | null;
+            token.type =
+                props?.presentation === 'drawer'
+                    ? 'openapi_sandbox_drawer'
+                    : 'openapi_sandbox_block';
             token.tag = 'div';
             token.attrSet('class', 'yfm-openapi-sandbox-js');
-            token.attrSet('data-props', encodeURIComponent(JSON.stringify(load(token.content))));
+            token.attrSet('data-props', encodeURIComponent(JSON.stringify(props)));
             token.content = '';
         });
     }
@@ -23,6 +27,9 @@ function applyTransforms({tokens}: {tokens: Token[]}) {
 }
 
 const openapiSandboxPlugin = (md: MarkdownIt) => {
+    md.renderer.rules.openapi_sandbox_drawer = (tokens, index, _options, _env, renderer) =>
+        `<div${renderer.renderAttrs(tokens[index])}></div>\n`;
+
     try {
         md.core.ruler.after('fence', 'openapi-sandbox', applyTransforms);
     } catch {

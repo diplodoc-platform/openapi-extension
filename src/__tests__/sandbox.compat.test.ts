@@ -17,6 +17,17 @@ describe('sandbox includer compatibility', () => {
         expect(page).not.toContain('openapi-sandbox');
     });
 
+    it('places the drawer trigger before the operation without wrapping it in tabs', async () => {
+        const pages = await run(spec, {sandbox: {presentation: 'drawer'}});
+        const page = pages.match('createItem');
+        const html = new MarkdownIt().use(transform()).render(page);
+
+        expect(page).not.toContain('{% list tabs %}');
+        expect(html).toMatch(
+            /<div class="yfm-openapi-sandbox-js" data-props="[^"]*drawer[^"]*"><\/div>[\s\S]*<h2>Request/,
+        );
+    });
+
     it.each([
         [{}, 'Sandbox', {host: ''}],
         [

@@ -1,6 +1,6 @@
 import type {SandboxProps} from '../includer/models';
 import type {FormState} from './types';
-import type {FC, FormEvent, ReactNode} from 'react';
+import type {FC, FormEvent} from 'react';
 
 import {useRef, useState} from 'react';
 import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
@@ -25,11 +25,7 @@ export type SandboxRequest = {
     body?: string | FormData;
 };
 
-type FormProps = SandboxProps & {
-    renderExamples?: (getRequest: () => SandboxRequest) => ReactNode;
-};
-
-export const Sandbox: FC<FormProps> = (props) => {
+export function useSandboxForm(props: SandboxProps, onFormat?: () => void) {
     const refs = {
         path: useRef<Params>(null),
         search: useRef<Params>(null),
@@ -37,7 +33,6 @@ export const Sandbox: FC<FormProps> = (props) => {
         bodyJson: useRef<BodyJson>(null),
         bodyFormData: useRef<BodyFormData>(null),
     };
-    const [request, setRequest] = useState<Promise<Response> | null>(null);
     const defaultHost = props.host ?? '';
     const hostStorageKey = props.customHost ? getCustomHostStorageKey(props) : null;
     const [host, setHost] = useState(() =>
@@ -59,9 +54,7 @@ export const Sandbox: FC<FormProps> = (props) => {
         return {url, method: props.method, headers, ...body};
     };
 
-    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-
+    const submit = () => {
         if (collectErrors(refs)) {
             return;
         }
@@ -72,52 +65,74 @@ export const Sandbox: FC<FormProps> = (props) => {
         }
 
         const {url, ...options} = getRequest();
-        setRequest(fetch(url, options));
+        return fetch(url, options);
+    };
+
+    const hostField = props.customHost && (
+        <Column gap={5}>
+            <UIKitText variant="body-2">{Text.HOST_FIELD}</UIKitText>
+            <TextInput value={host} name="host" onUpdate={setHost} />
+        </Column>
+    );
+    const parameters = (
+        <>
+            <Params
+                ref={refs.path}
+                title={Text.PATH_PARAMS_SECTION_TITLE}
+                params={props.pathParams}
+            />
+            <Params
+                ref={refs.search}
+                title={Text.QUERY_PARAMS_SECTION_TITLE}
+                params={props.searchParams}
+            />
+            <Params
+                ref={refs.headers}
+                title={Text.HEADER_PARAMS_SECTION_TITLE}
+                params={props.headers}
+            />
+            <BodyJson
+                ref={refs.bodyJson}
+                value={props.body}
+                bodyType={props.bodyType}
+                editor={props.presentation === 'drawer'}
+                onFormat={onFormat}
+            />
+            <BodyFormData
+                ref={refs.bodyFormData}
+                schema={props.schema}
+                example={props.body}
+                bodyType={props.bodyType}
+            />
+        </>
+    );
+
+    return {hostField, parameters, requestHost, getRequest, submit};
+}
+
+export const Sandbox: FC<SandboxProps> = (props) => {
+    const {hostField, parameters, submit} = useSandboxForm(props);
+    const [request, setRequest] = useState<Promise<Response> | null>(null);
+
+    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const next = submit();
+        if (next) {
+            setRequest(next);
+        }
     };
 
     return (
         <form onSubmit={onSubmit} className={yfmSandbox()}>
             <Column>
-                {props.customHost && (
-                    <Column gap={5}>
-                        <UIKitText variant="body-2">{Text.HOST_FIELD}</UIKitText>
-                        <TextInput value={host} name="host" onUpdate={setHost} />
-                    </Column>
-                )}
+                {hostField}
                 <Security security={props.security} projectName={props.projectName} />
-                <Params
-                    ref={refs.path}
-                    title={Text.PATH_PARAMS_SECTION_TITLE}
-                    params={props.pathParams}
-                />
-                <Params
-                    ref={refs.search}
-                    title={Text.QUERY_PARAMS_SECTION_TITLE}
-                    params={props.searchParams}
-                />
-                <Params
-                    ref={refs.headers}
-                    title={Text.HEADER_PARAMS_SECTION_TITLE}
-                    params={props.headers}
-                />
-                <BodyJson
-                    ref={refs.bodyJson}
-                    value={props.body}
-                    bodyType={props.bodyType}
-                    editor={props.presentation === 'drawer'}
-                />
-                <BodyFormData
-                    ref={refs.bodyFormData}
-                    schema={props.schema}
-                    example={props.body}
-                    bodyType={props.bodyType}
-                />
+                {parameters}
                 <div>
                     <Button size="l" view="action" type="submit">
                         {Text.BUTTON_SUBMIT}
                     </Button>
                 </div>
-                {props.renderExamples?.(getRequest)}
                 {request && <Result request={request} />}
             </Column>
         </form>

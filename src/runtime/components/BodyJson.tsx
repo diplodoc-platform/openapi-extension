@@ -11,6 +11,7 @@ type Props = {
     value: Nullable<string>;
     bodyType?: string;
     editor?: boolean;
+    onFormat?: () => void;
 };
 
 type State = {
@@ -86,7 +87,10 @@ export class BodyJson extends Component<Props, State> implements Field<string, s
 
     private formatJson(value: string) {
         try {
-            this.setState({value: JSON.stringify(JSON.parse(value), null, 2), error: null});
+            this.setState(
+                {value: JSON.stringify(JSON.parse(value), null, 2), error: null},
+                this.props.onFormat,
+            );
         } catch {
             this.setState({error: 'Invalid JSON'});
         }

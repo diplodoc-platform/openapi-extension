@@ -194,7 +194,7 @@ function useEnhance({projectName, security}: SecurityProps) {
     };
 }
 
-function SecurityTab({
+export function SecurityTab({
     security,
     close,
     initialValue,

@@ -78,8 +78,10 @@ sandbox:
 
 By default, enabling `sandbox` adds a tab to the endpoint page. Set
 `sandbox.presentation: drawer` to show a **Test API** button above the operation
-description. The panel includes editable parameters and JSON, cURL and JavaScript
-examples, and the API response.
+description. The resizable side panel includes editable parameters and JSON,
+inline cURL and JavaScript (Axios) examples, and the API response. The drawer
+requires a client with the Gravity UI Kit `Drawer` component. Clients using
+earlier UI Kit versions render the sandbox form inline for this setting.
 
 ```yaml
 sandbox:

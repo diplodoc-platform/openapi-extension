@@ -21,7 +21,7 @@ export const getAttachName = (response: Response): string => {
     return unknownName;
 };
 
-async function processResponse(response: Response): Promise<ResponseState> {
+export async function processResponse(response: Response): Promise<ResponseState> {
     const contentType = response.headers.get('Content-Type') || '';
     const contentDisposition = response.headers.get('Content-Disposition') || '';
     const isAttachment = contentDisposition.includes('attachment');

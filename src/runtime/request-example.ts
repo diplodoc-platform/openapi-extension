@@ -28,13 +28,14 @@ function curlExample({url, method, headers, body}: SandboxRequest) {
 }
 
 function javascriptExample({url, method, headers, body}: SandboxRequest) {
-    const options = {method: method.toUpperCase(), headers};
+    const options = {url, method: method.toUpperCase(), headers};
+    const setup = "import axios from 'axios';\n\n";
     if (typeof body === 'string' || !body) {
-        return `await fetch(${JSON.stringify(url)}, ${JSON.stringify({...options, body}, null, 2)});`;
+        return setup + `await axios(${JSON.stringify({...options, data: body}, null, 2)});`;
     }
 
     const lines = [
-        '// Pass the selected File objects in order.',
+        setup + '// Pass the selected File objects in order.',
         'async function send(files) {',
         '  const body = new FormData();',
     ];
@@ -46,10 +47,7 @@ function javascriptExample({url, method, headers, body}: SandboxRequest) {
                 : `files[${fileIndex++}], ${JSON.stringify(part.name)}`;
         lines.push(`  body.append(${JSON.stringify(name)}, ${value});`);
     }
-    lines.push(
-        `  return fetch(${JSON.stringify(url)}, {...${JSON.stringify(options)}, body});`,
-        '}',
-    );
+    lines.push(`  return axios({...${JSON.stringify(options)}, data: body});`, '}');
     return lines.join('\n');
 }
 

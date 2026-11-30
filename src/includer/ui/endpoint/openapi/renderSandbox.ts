@@ -1,5 +1,5 @@
 import type {OpenAPIV3} from 'openapi-types';
-import type {V3Schema} from '../../../models';
+import type {SandboxPresentation, V3Schema} from '../../../models';
 import type {Renderer} from '../renderer';
 
 import {dump} from 'js-yaml';
@@ -7,6 +7,7 @@ import {dump} from 'js-yaml';
 import {code} from '../../common';
 
 export type SandboxData = {
+    presentation?: SandboxPresentation;
     params?: OpenAPIV3.ParameterObject[];
     host?: string;
     customHost?: boolean;
@@ -28,6 +29,7 @@ export function renderSandbox(render: Renderer, data: SandboxData) {
     }
 
     const props = dump({
+        presentation: data.presentation === 'drawer' ? 'drawer' : undefined,
         pathParams,
         searchParams,
         headers,

@@ -1,7 +1,7 @@
 import type {Field, Nullable} from '../types';
 
 import {Component} from 'react';
-import {Text, TextArea} from '@gravity-ui/uikit';
+import {Button, Text, TextArea} from '@gravity-ui/uikit';
 
 import {Text as TextEnum} from '../../plugin/constants';
 
@@ -10,6 +10,7 @@ import {Column} from './Column';
 type Props = {
     value: Nullable<string>;
     bodyType?: string;
+    editor?: boolean;
 };
 
 type State = {
@@ -52,12 +53,27 @@ export class BodyJson extends Component<Props, State> implements Field<string, s
                     value={value}
                     onUpdate={onChange}
                 />
+                {this.props.editor && (
+                    <div>
+                        <Button type="button" onClick={() => this.formatJson(value)}>
+                            Format JSON
+                        </Button>
+                    </div>
+                )}
             </Column>
         );
     }
 
     validate() {
-        const error = this.isRequired && !this.state.value ? 'Required' : undefined;
+        let error = this.isRequired && !this.state.value ? 'Required' : undefined;
+
+        if (this.props.editor && this.props.bodyType === 'application/json' && this.state.value) {
+            try {
+                JSON.parse(this.state.value);
+            } catch {
+                error = 'Invalid JSON';
+            }
+        }
 
         this.setState({error});
 
@@ -66,6 +82,14 @@ export class BodyJson extends Component<Props, State> implements Field<string, s
 
     value() {
         return this.state.value;
+    }
+
+    private formatJson(value: string) {
+        try {
+            this.setState({value: JSON.stringify(JSON.parse(value), null, 2), error: null});
+        } catch {
+            this.setState({error: 'Invalid JSON'});
+        }
     }
 
     private get isRequired() {

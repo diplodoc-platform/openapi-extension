@@ -1,6 +1,6 @@
 import type {SandboxProps} from '../includer/models';
 import type {FormState} from './types';
-import type {FC, FormEvent} from 'react';
+import type {FC, FormEvent, ReactNode} from 'react';
 
 import {useRef, useState} from 'react';
 import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
@@ -18,7 +18,18 @@ import {
 } from './utils';
 import './sandbox.scss';
 
-export const Sandbox: FC<SandboxProps> = (props) => {
+export type SandboxRequest = {
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body?: string | FormData;
+};
+
+type FormProps = SandboxProps & {
+    renderExamples?: (getRequest: () => SandboxRequest) => ReactNode;
+};
+
+export const Sandbox: FC<FormProps> = (props) => {
     const refs = {
         path: useRef<Params>(null),
         search: useRef<Params>(null),
@@ -33,21 +44,10 @@ export const Sandbox: FC<SandboxProps> = (props) => {
         hostStorageKey ? getCustomHost(hostStorageKey, defaultHost) : defaultHost,
     );
 
-    const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+    const requestHost = props.customHost ? host.trim() || defaultHost : defaultHost;
 
-        if (collectErrors(refs)) {
-            return;
-        }
-
+    const getRequest = (): SandboxRequest => {
         const values = collectValues(refs) as FormState;
-        const requestHost = props.customHost ? host.trim() || defaultHost : defaultHost;
-
-        if (props.customHost && hostStorageKey) {
-            setHost(requestHost);
-            storeCustomHost(hostStorageKey, requestHost);
-        }
-
         const {url, headers, body} = prepareRequest(
             requestHost + '/' + props.path,
             values,
@@ -56,13 +56,23 @@ export const Sandbox: FC<SandboxProps> = (props) => {
             props.security,
         );
 
-        setRequest(
-            fetch(url, {
-                method: props.method,
-                headers,
-                ...body,
-            }),
-        );
+        return {url, method: props.method, headers, ...body};
+    };
+
+    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (collectErrors(refs)) {
+            return;
+        }
+
+        if (props.customHost && hostStorageKey) {
+            setHost(requestHost);
+            storeCustomHost(hostStorageKey, requestHost);
+        }
+
+        const {url, ...options} = getRequest();
+        setRequest(fetch(url, options));
     };
 
     return (
@@ -90,7 +100,12 @@ export const Sandbox: FC<SandboxProps> = (props) => {
                     title={Text.HEADER_PARAMS_SECTION_TITLE}
                     params={props.headers}
                 />
-                <BodyJson ref={refs.bodyJson} value={props.body} bodyType={props.bodyType} />
+                <BodyJson
+                    ref={refs.bodyJson}
+                    value={props.body}
+                    bodyType={props.bodyType}
+                    editor={props.presentation === 'drawer'}
+                />
                 <BodyFormData
                     ref={refs.bodyFormData}
                     schema={props.schema}
@@ -102,6 +117,7 @@ export const Sandbox: FC<SandboxProps> = (props) => {
                         {Text.BUTTON_SUBMIT}
                     </Button>
                 </div>
+                {props.renderExamples?.(getRequest)}
                 {request && <Result request={request} />}
             </Column>
         </form>

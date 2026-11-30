@@ -21,8 +21,8 @@ const external = Object.keys(require('../package.json').peerDependencies || {});
 );
 
 [
-    {minify: false, outfile: 'build/runtime/index.js'},
-    {minify: true, outfile: 'build/runtime/index.min.js'},
+    {minify: false, splitting: true, outdir: 'build/runtime', entryNames: 'index'},
+    {minify: true, splitting: true, outdir: 'build/runtime', entryNames: 'index.min'},
     {minify: true, format: 'cjs', outfile: 'build/runtime/cjs/index.min.js'},
 ].forEach((options) =>
     build({

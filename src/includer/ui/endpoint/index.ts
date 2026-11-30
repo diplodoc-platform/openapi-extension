@@ -34,17 +34,24 @@ export function endpoint(
             return content;
         }
 
+        const sandbox = render.sandbox({
+            presentation: sandboxPlugin.presentation,
+            params: data.parameters,
+            host: interpolateHost(sandboxPlugin.host, ctx.vars),
+            customHost: sandboxPlugin.customHost,
+            path: data.path,
+            security: data.security,
+            requestBody: data.requestBody,
+            method: data.method,
+        });
+
+        if (sandboxPlugin.presentation === 'drawer') {
+            return block([sandbox, content]);
+        }
+
         return tabs({
             [INFO_TAB_NAME]: content,
-            [sandboxPlugin?.tabName ?? SANDBOX_TAB_NAME]: render.sandbox({
-                params: data.parameters,
-                host: interpolateHost(sandboxPlugin?.host, ctx.vars),
-                customHost: sandboxPlugin?.customHost,
-                path: data.path,
-                security: data.security,
-                requestBody: data.requestBody,
-                method: data.method,
-            }),
+            [sandboxPlugin.tabName ?? SANDBOX_TAB_NAME]: sandbox,
         });
     };
 

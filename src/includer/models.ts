@@ -37,7 +37,10 @@ export interface YfmTocItem {
     deprecated?: boolean;
 }
 
+export type SandboxPresentation = 'tab' | 'drawer';
+
 export type SandboxProps = {
+    presentation?: SandboxPresentation;
     path: string;
     host?: string;
     customHost?: boolean;
@@ -122,6 +125,7 @@ export type OpenApiIncluderParams = {
     noindex?: OpenApiFilter;
     hidden?: OpenApiFilter;
     sandbox?: {
+        presentation?: SandboxPresentation;
         tabName?: string;
         host?: string;
         customHost?: boolean;

@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.0.0](https://github.com/diplodoc-platform/openapi-extension/compare/v6.0.0...v7.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **openapi:** The sandbox requires UIKit 8 and React/React DOM 18 or 19.
+
+### Features
+
+* **openapi:** migrate the sandbox to UIKit 8 ([54a1ab3](https://github.com/diplodoc-platform/openapi-extension/commit/54a1ab3dae9e93f766fbd9481c1139f90a123bcf))
+
 ## [6.0.0](https://github.com/diplodoc-platform/openapi-extension/compare/v5.3.2...v6.0.0) (2026-11-26)
 
 

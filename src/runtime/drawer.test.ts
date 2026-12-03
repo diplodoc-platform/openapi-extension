@@ -16,7 +16,9 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
         'path: items/{id}',
         'method: get',
         'host: https://api.example',
-        'security: [{type: apiKey, name: X-Key, in: header}]',
+        'security:',
+        '  - {type: apiKey, name: X-Key, in: header}',
+        '  - {type: oauth2, x-inline: true}',
         'pathParams: [{name: id, in: path, required: true, example: "a/b"}]',
         '```',
         '',
@@ -55,20 +57,51 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
         const response = section('Response');
         expect(response.disabled).toBe(true);
 
-        const credential = form.querySelector('input[type="password"]');
-        assert(credential instanceof HTMLInputElement);
-        await act(() => {
+        const credentialField = () => {
+            const field = form.querySelector('input[type="password"]');
+            assert(field instanceof HTMLInputElement);
+            return field;
+        };
+        const switchTo = async (type: string) => {
+            const radio = form.querySelector<HTMLInputElement>(
+                `input[type="radio"][value="${type}"]`,
+            );
+            assert(radio);
+            await act(() => radio.click());
+        };
+        const enterCredential = async (value: string) => {
+            const field = credentialField();
             const setter = Object.getOwnPropertyDescriptor(
                 HTMLInputElement.prototype,
                 'value',
             )?.set;
-            setter?.call(credential, 'sample-key');
-            credential.dispatchEvent(new Event('input', {bubbles: true}));
-        });
+            await act(() => {
+                setter?.call(field, value);
+                field.dispatchEvent(new Event('input', {bubbles: true}));
+            });
+        };
+
+        await enterCredential('sample-key');
+        await switchTo('oauth2');
+        expect(credentialField().value).toBe('');
+        await enterCredential('sample-token');
+        await switchTo('apiKey');
+        expect(credentialField().value).toBe('sample-key');
+
         await act(() => section('Request code').click());
-        expect(form.querySelector('section pre')?.textContent).toContain(
-            "--header 'X-Key: sample-key'",
-        );
+        const code = () => form.querySelector('section pre')?.textContent;
+        expect(code()).toContain("--header 'X-Key: sample-key'");
+        expect(code()).not.toContain('sample-token');
+
+        await switchTo('oauth2');
+        expect(credentialField().value).toBe('sample-token');
+        expect(code()).toContain("--header 'Authorization: Bearer sample-token'");
+        expect(code()).not.toContain('sample-key');
+        await enterCredential('');
+        await switchTo('apiKey');
+        await switchTo('oauth2');
+        expect(credentialField().value).toBe('');
+        await switchTo('apiKey');
         expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
 
         await act(() => section('Request parameters').click());

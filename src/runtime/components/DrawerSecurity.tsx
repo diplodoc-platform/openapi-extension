@@ -25,13 +25,29 @@ export function DrawerSecurity({security, projectName, onUpdate}: Readonly<Drawe
         onUpdate();
     };
 
+    const selectScheme = (type: V3SecurityType) => {
+        if (type === auth.type) {
+            return;
+        }
+
+        const keyFor = (schemeType: V3SecurityType) =>
+            `yfm-sandbox:drawer-auth:${encodeURIComponent(projectName)}:${schemeType}`;
+        if (auth.type) {
+            sessionStorage.setItem(keyFor(auth.type), auth.value);
+        }
+
+        const selectedKey = keyFor(type);
+        save({type, value: sessionStorage.getItem(selectedKey) ?? ''});
+        sessionStorage.removeItem(selectedKey);
+    };
+
     return (
         <Column gap={8}>
             {security.length > 1 && (
                 <SegmentedRadioGroup<V3SecurityType>
                     value={scheme.type}
                     options={security.map(({type}) => ({value: type, content: type}))}
-                    onUpdate={(type) => save({type, value: ''})}
+                    onUpdate={selectScheme}
                 />
             )}
             {isV3SecurityApiKey(scheme) || isV3SecurityOAuthInline(scheme) ? (

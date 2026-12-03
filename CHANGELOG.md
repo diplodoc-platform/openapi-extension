@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.1.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.0.0...v7.1.0) (2026-12-03)
+
+
+### Features
+
+* **sandbox:** add an opt-in API testing drawer ([03b3afb](https://github.com/diplodoc-platform/openapi-extension/commit/03b3afbe309f972d277053bac5c60f7bbd4945ad))
+* **sandbox:** use the resizable Cloud playground layout ([9f288eb](https://github.com/diplodoc-platform/openapi-extension/commit/9f288eb2e91594ef1cd1e62a0e97569acbfce923))
+
+
+### Bug Fixes
+
+* **sandbox:** restore switched credentials and preserve multipart MIME types ([f796dc4](https://github.com/diplodoc-platform/openapi-extension/commit/f796dc47c6bb9e0c85a4f01d4b7af1f576cba637))
+* **sandbox:** validate the latest JSON state and address Sonar findings ([8f1bb08](https://github.com/diplodoc-platform/openapi-extension/commit/8f1bb08b9baadcdb3775c36296e6b91deebe664e))
+
 ## [7.0.0](https://github.com/diplodoc-platform/openapi-extension/compare/v6.0.0...v7.0.0) (2026-12-01)
 
 

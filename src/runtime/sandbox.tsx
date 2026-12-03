@@ -1,6 +1,6 @@
 import type {SandboxProps} from '../includer/models';
 import type {FormState} from './types';
-import type {FC, FormEvent} from 'react';
+import type {FC, SyntheticEvent} from 'react';
 
 import {useRef, useState} from 'react';
 import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
@@ -114,7 +114,7 @@ export const Sandbox: FC<SandboxProps> = (props) => {
     const {hostField, parameters, submit} = useSandboxForm(props);
     const [request, setRequest] = useState<Promise<Response> | null>(null);
 
-    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
         event.preventDefault();
         const next = submit();
         if (next) {

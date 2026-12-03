@@ -66,23 +66,33 @@ export class BodyJson extends Component<Props, State> implements Field<string, s
     }
 
     validate() {
-        let error = this.isRequired && !this.state.value ? 'Required' : undefined;
-
-        if (this.props.editor && this.props.bodyType === 'application/json' && this.state.value) {
-            try {
-                JSON.parse(this.state.value);
-            } catch {
-                error = 'Invalid JSON';
-            }
-        }
-
-        this.setState({error});
+        const submittedValue = this.state.value;
+        const error = this.validationError(submittedValue);
+        this.setState(({value}) => ({
+            error: value === submittedValue ? error : this.validationError(value),
+        }));
 
         return error;
     }
 
     value() {
         return this.state.value;
+    }
+
+    private validationError(value: Nullable<string>) {
+        if (!value) {
+            return this.isRequired ? 'Required' : undefined;
+        }
+
+        if (this.props.editor && this.props.bodyType === 'application/json') {
+            try {
+                JSON.parse(value);
+            } catch {
+                return 'Invalid JSON';
+            }
+        }
+
+        return undefined;
     }
 
     private formatJson(value: string) {

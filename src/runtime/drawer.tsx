@@ -1,14 +1,14 @@
-import type {FormEvent, ReactNode} from 'react';
+import type {ReactNode, SyntheticEvent} from 'react';
 import type {SandboxProps} from '../includer/models';
 import type {ResponseState} from './types';
 import type {SandboxRequest} from './sandbox';
 
 import {useEffect, useReducer, useState} from 'react';
-import * as UIKit from '@gravity-ui/uikit';
 import {
     ArrowToggle,
     Button,
     ClipboardButton,
+    Drawer,
     Icon,
     SegmentedRadioGroup,
     Text,
@@ -21,7 +21,7 @@ import {DrawerSecurity} from './components/DrawerSecurity';
 import {processResponse} from './components/Result';
 import {ResponsePart} from './components/Response';
 import {requestExample} from './request-example';
-import {Sandbox, useSandboxForm} from './sandbox';
+import {useSandboxForm} from './sandbox';
 
 const captions = {
     en: {
@@ -59,7 +59,7 @@ type SectionProps = {
     children: ReactNode;
 };
 
-function Section({title, expanded, onToggle, disabled, status, children}: SectionProps) {
+function Section({title, expanded, onToggle, disabled, status, children}: Readonly<SectionProps>) {
     return (
         <section className={yfmSandbox('section')}>
             <button
@@ -82,7 +82,7 @@ function Section({title, expanded, onToggle, disabled, status, children}: Sectio
     );
 }
 
-function CodeBlock({code}: {code: string}) {
+function CodeBlock({code}: Readonly<{code: string}>) {
     return (
         <div className={yfmSandbox('code')}>
             <pre>
@@ -96,10 +96,10 @@ function CodeBlock({code}: {code: string}) {
 function Examples({
     getRequest,
     invalidUrl,
-}: {
+}: Readonly<{
     getRequest: () => SandboxRequest;
     invalidUrl: string;
-}) {
+}>) {
     const [language, setLanguage] = useState<'cURL' | 'JavaScript'>('cURL');
     const [code, setCode] = useState<string | null>(null);
 
@@ -133,11 +133,11 @@ function DrawerForm({
     operation,
     labels,
     close,
-}: {
+}: Readonly<{
     operation: SandboxProps;
     labels: typeof captions.en;
     close: () => void;
-}) {
+}>) {
     const [, refreshExamples] = useReducer((revision: number) => revision + 1, 0);
     const {parameters, hostField, requestHost, getRequest, submit} = useSandboxForm(
         operation,
@@ -158,7 +158,7 @@ function DrawerForm({
         operation.headers?.length ||
         operation.bodyType;
 
-    async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    async function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
         if (loading) {
             return;
@@ -255,17 +255,11 @@ function DrawerForm({
     );
 }
 
-// Earlier supported UIKit 7 releases only provide the original sandbox controls.
-const Drawer = 'Drawer' in UIKit ? UIKit.Drawer : undefined;
-
-export default function SandboxDrawer(props: SandboxProps) {
+export default function SandboxDrawer(props: Readonly<SandboxProps>) {
     const [open, setOpen] = useState(false);
     const labels = document.documentElement.lang.toLowerCase().startsWith('ru')
         ? captions.ru
         : captions.en;
-    if (!Drawer) {
-        return <Sandbox {...props} />;
-    }
 
     return (
         <>

@@ -15,7 +15,7 @@ interface DrawerSecurityProps {
     onUpdate: () => void;
 }
 
-export function DrawerSecurity({security, projectName, onUpdate}: DrawerSecurityProps) {
+export function DrawerSecurity({security, projectName, onUpdate}: Readonly<DrawerSecurityProps>) {
     const [auth, setAuth] = useAuthSessionStorage({projectName, initialType: security[0]?.type});
     const scheme = security.find(({type}) => type === auth.type) ?? security[0];
     const value = auth.type === scheme.type ? auth.value : '';

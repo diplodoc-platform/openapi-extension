@@ -3,6 +3,7 @@ import type {Root} from 'react-dom/client';
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {ThemeProvider} from '@gravity-ui/uikit';
 import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -17,7 +18,11 @@ async function openPage(fixture: string) {
     document.body.innerHTML = readFileSync(join(__dirname, '__fixtures__', fixture), 'utf8');
     root = createRoot(document.body.appendChild(document.createElement('div')));
 
-    await act(() => root.render(createElement(Runtime)));
+    await act(() =>
+        root.render(
+            createElement(ThemeProvider, {theme: 'light', children: createElement(Runtime)}),
+        ),
+    );
 
     const form = document.querySelector('form');
     assert(form, 'Expected the runtime to mount the sandbox form');

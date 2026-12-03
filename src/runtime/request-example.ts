@@ -1,7 +1,7 @@
 import type {SandboxRequest} from './sandbox';
 
 function shellQuote(value: string) {
-    return "'" + value.replace(/'/g, "'\\''") + "'";
+    return "'" + value.split("'").join(String.raw`'\''`) + "'";
 }
 
 function curlExample({url, method, headers, body}: SandboxRequest) {
@@ -17,7 +17,7 @@ function curlExample({url, method, headers, body}: SandboxRequest) {
             if (typeof part === 'string') {
                 args.push('--form-string ' + shellQuote(name + '=' + part));
             } else {
-                const filename = part.name.replace(/["\\]/g, '\\$&');
+                const filename = part.name.replace(/["\\]/g, String.raw`\$&`);
                 args.push('--form ' + shellQuote(name + '=@"./' + filename + '"'));
             }
         }

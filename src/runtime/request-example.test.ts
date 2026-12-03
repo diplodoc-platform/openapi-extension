@@ -21,15 +21,26 @@ describe('request examples', () => {
         expect(js).toContain(JSON.stringify(request.body));
     });
 
-    it('preserves multipart fields and filenames', () => {
+    it('preserves multipart values, filenames and per-file content types', () => {
         const body = new FormData();
         body.append('label', '@literal');
         body.append('files', new File(['hello'], 'hello.txt'));
+        body.append('files', new File(['{}'], 'sample.json', {type: 'application/json'}));
+        body.append(
+            'files',
+            new File(['some text'], 'notes.txt', {type: 'text/plain; charset=utf-8'}),
+        );
         const upload = {...request, body, headers: {}};
 
         const curl = requestExample(upload, 'cURL');
         expect(curl).toContain("--form-string 'label=@literal'");
-        expect(curl).toContain(`--form 'files=@"./hello.txt"'`);
+        expect(curl).toContain(`--form 'files=@"./hello.txt";type=application/octet-stream'`);
+
+        expect(curl).toContain(`--form 'files=@"./sample.json";type=application/json'`);
+
+        expect(curl).toContain(
+            `--form 'files=@"./notes.txt";headers="Content-Type: text/plain; charset=utf-8"'`,
+        );
 
         const js = requestExample(upload, 'JavaScript');
         expect(js).toContain('body.append("label", "@literal")');

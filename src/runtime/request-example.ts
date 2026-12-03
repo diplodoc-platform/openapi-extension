@@ -4,6 +4,10 @@ function shellQuote(value: string) {
     return "'" + value.split("'").join(String.raw`'\''`) + "'";
 }
 
+function curlFormQuote(value: string) {
+    return '"' + value.replace(/["\\]/g, String.raw`\$&`) + '"';
+}
+
 function curlExample({url, method, headers, body}: SandboxRequest) {
     const args = ['curl --globoff', '--request ' + shellQuote(method.toUpperCase())];
     for (const [name, value] of Object.entries(headers)) {
@@ -17,8 +21,12 @@ function curlExample({url, method, headers, body}: SandboxRequest) {
             if (typeof part === 'string') {
                 args.push('--form-string ' + shellQuote(name + '=' + part));
             } else {
-                const filename = part.name.replace(/["\\]/g, String.raw`\$&`);
-                args.push('--form ' + shellQuote(name + '=@"./' + filename + '"'));
+                const filename = curlFormQuote('./' + part.name);
+                const contentType = part.type || 'application/octet-stream';
+                const mimeOption = /[;,]/.test(contentType)
+                    ? 'headers=' + curlFormQuote('Content-Type: ' + contentType)
+                    : 'type=' + contentType;
+                args.push('--form ' + shellQuote(`${name}=@${filename};${mimeOption}`));
             }
         }
     }

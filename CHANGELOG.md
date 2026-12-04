@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.1](https://github.com/diplodoc-platform/openapi-extension/compare/v7.1.0...v7.1.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** keep Vitest coverage out of the runtime ([88ea9ff](https://github.com/diplodoc-platform/openapi-extension/commit/88ea9ff51f99ae65bffc5471b859c1b21f9d3731))
+
 ## [7.1.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.0.0...v7.1.0) (2026-12-03)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.1.0...v7.2.0) (2026-12-08)
+
+
+### Features
+
+* **runtime:** expose sandbox request results ([#207](https://github.com/diplodoc-platform/openapi-extension/issues/207)) ([ffec633](https://github.com/diplodoc-platform/openapi-extension/commit/ffec6334a53ca350690a87209f04fe635b1c15da))
+
+
+### Bug Fixes
+
+* **deps:** keep Vitest coverage out of the runtime ([88ea9ff](https://github.com/diplodoc-platform/openapi-extension/commit/88ea9ff51f99ae65bffc5471b859c1b21f9d3731))
+* **deps:** update fast-uri to 3.1.9 ([3ce1959](https://github.com/diplodoc-platform/openapi-extension/commit/3ce195969bd869e491efe858b08e559c3aa6e10b))
+* **deps:** update js-yaml and lodash resolutions ([f4c8913](https://github.com/diplodoc-platform/openapi-extension/commit/f4c89131b931c99e4709dd568826d5dd2a6bc2e1))
+
 ## [7.1.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.0.0...v7.1.0) (2026-12-03)
 
 

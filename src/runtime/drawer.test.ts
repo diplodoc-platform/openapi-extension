@@ -48,7 +48,22 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
         expect(trigger.textContent).toBe('Test API');
         expect(fetch).not.toHaveBeenCalled();
 
-        await act(() => trigger.click());
+        const slot = document.body.appendChild(document.createElement('aside'));
+        await act(() =>
+            root.render(
+                createElement(ThemeProvider, {
+                    theme: 'light',
+                    children: createElement(Runtime, {
+                        onRequestResult,
+                        drawerTriggerContainer: slot,
+                    }),
+                }),
+            ),
+        );
+        expect(document.querySelector('.yfm-openapi-sandbox-js button')).toBeNull();
+        const sidebarTrigger = slot.querySelector('button');
+        assert(sidebarTrigger);
+        await act(() => sidebarTrigger.click());
         const form = document.querySelector('[role="dialog"] form');
         assert(form instanceof HTMLFormElement);
         const section = (title: string) => {

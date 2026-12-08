@@ -95,6 +95,10 @@
         display: block;
     }
 
+    &__drawer-trigger {
+        padding-block-end: var(--g-spacing-4);
+    }
+
     &__drawer-form {
         height: 100%;
         display: flex;

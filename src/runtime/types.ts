@@ -7,6 +7,7 @@ export type RequestResult = {
 };
 
 export type RuntimeProps = {
+    drawerTriggerContainer?: HTMLElement | null;
     onRequestResult?: (result: RequestResult) => void | Promise<void>;
 };
 

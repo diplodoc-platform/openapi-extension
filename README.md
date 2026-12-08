@@ -87,6 +87,10 @@ sandbox:
   host: 'https://api.example.com'
 ```
 
+When embedding the React runtime, pass a DOM element as `drawerTriggerContainer` to
+place the **Test API** button in the host layout. Omitting it or passing `null`
+renders the button at the operation in the article. The legacy sandbox tab ignores this option.
+
 The panel sends the request from the reader's browser. On a static HTML site,
 a cross-origin API must allow requests from the documentation site's origin
 through CORS. Build the site with a CLI and client that include this extension version.

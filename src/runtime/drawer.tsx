@@ -3,6 +3,7 @@ import type {SandboxRequest} from './sandbox';
 import type {ResponseState, SandboxRuntimeProps} from './types';
 
 import {useEffect, useReducer, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
     ArrowToggle,
     Button,
@@ -260,11 +261,19 @@ export default function SandboxDrawer(props: Readonly<SandboxRuntimeProps>) {
         ? captions.ru
         : captions.en;
 
-    return (
-        <>
+    const trigger = (
+        <div className={yfmSandbox('drawer-trigger')}>
             <Button view="action" size="l" aria-haspopup="dialog" onClick={() => setOpen(true)}>
                 {labels.title}
             </Button>
+        </div>
+    );
+
+    return (
+        <>
+            {props.drawerTriggerContainer
+                ? createPortal(trigger, props.drawerTriggerContainer)
+                : trigger}
             <Drawer
                 open={open}
                 onOpenChange={setOpen}

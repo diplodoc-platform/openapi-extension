@@ -1,6 +1,5 @@
-import type {SandboxProps} from '../includer/models';
-import type {FormState} from './types';
 import type {FC, SyntheticEvent} from 'react';
+import type {FormState, SandboxRuntimeProps} from './types';
 
 import {useRef, useState} from 'react';
 import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
@@ -25,7 +24,7 @@ export type SandboxRequest = {
     body?: string | FormData;
 };
 
-export function useSandboxForm(props: SandboxProps, onFormat?: () => void) {
+export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void) {
     const refs = {
         path: useRef<Params>(null),
         search: useRef<Params>(null),
@@ -65,7 +64,22 @@ export function useSandboxForm(props: SandboxProps, onFormat?: () => void) {
         }
 
         const {url, ...options} = getRequest();
-        return fetch(url, options);
+        const request = fetch(url, options);
+        const {method, onRequestResult} = props;
+
+        if (onRequestResult) {
+            const [path] = props.path.split(/[?#]/, 1);
+
+            request
+                .then(
+                    (response) =>
+                        onRequestResult({method, path, statusCode: response.status || null}),
+                    () => onRequestResult({method, path, statusCode: null}),
+                )
+                .catch(() => undefined);
+        }
+
+        return request;
     };
 
     const hostField = props.customHost && (
@@ -110,7 +124,7 @@ export function useSandboxForm(props: SandboxProps, onFormat?: () => void) {
     return {hostField, parameters, requestHost, getRequest, submit};
 }
 
-export const Sandbox: FC<SandboxProps> = (props) => {
+export const Sandbox: FC<SandboxRuntimeProps> = (props) => {
     const {hostField, parameters, submit} = useSandboxForm(props);
     const [request, setRequest] = useState<Promise<Response> | null>(null);
 

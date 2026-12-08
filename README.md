@@ -150,6 +150,12 @@ import '@diplodoc/openapi-extension/runtime';
 import '@diplodoc/openapi-extension/runtime/styles';
 ```
 
+The optional `onRequestResult` prop on `Runtime` receives `{method, path, statusCode}` once
+for each submitted request in either sandbox presentation. `path` is the OpenAPI path
+template before parameter substitution, with the query string and fragment removed.
+`statusCode` is `null` when the browser has no HTTP status. The sandbox displays the API
+result independently of the callback.
+
 ## Development
 
 ```bash

@@ -1,3 +1,17 @@
+import type {SandboxProps} from '../includer/models';
+
+export type RequestResult = {
+    method: string;
+    path: string;
+    statusCode: number | null;
+};
+
+export type RuntimeProps = {
+    onRequestResult?: (result: RequestResult) => void | Promise<void>;
+};
+
+export type SandboxRuntimeProps = SandboxProps & RuntimeProps;
+
 export interface Field<T = unknown, E = unknown> {
     validate(): Nullable<E>;
 

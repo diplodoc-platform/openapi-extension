@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type {Root} from 'react-dom/client';
+import type {RuntimeProps} from './index';
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -14,13 +15,13 @@ let root: Root;
 
 // These containers were rendered by the 5.3.0 includer and Markdown plugin.
 // Keep them independent of the current producer to exercise already published HTML.
-async function openPage(fixture: string) {
+async function openPage(fixture: string, props: RuntimeProps = {}) {
     document.body.innerHTML = readFileSync(join(__dirname, '__fixtures__', fixture), 'utf8');
     root = createRoot(document.body.appendChild(document.createElement('div')));
 
     await act(() =>
         root.render(
-            createElement(ThemeProvider, {theme: 'light', children: createElement(Runtime)}),
+            createElement(ThemeProvider, {theme: 'light', children: createElement(Runtime, props)}),
         ),
     );
 
@@ -48,11 +49,12 @@ describe('published sandbox pages', () => {
         const fetch = vi
             .fn<typeof globalThis.fetch>()
             .mockResolvedValue(Response.json({saved: true}));
+        const onRequestResult = vi.fn();
         vi.stubGlobal('fetch', fetch);
         sessionStorage.setItem('unknown-project_type', 'apiKey');
         sessionStorage.setItem('unknown-project_value', 'test-key');
 
-        const form = await openPage('editItem-5.3.0.html');
+        const form = await openPage('editItem-5.3.0.html', {onRequestResult});
         expect(form.querySelector<HTMLInputElement>('[name="host"]')?.value).toBe(
             'https://api.example',
         );
@@ -72,6 +74,26 @@ describe('published sandbox pages', () => {
             },
         );
         expect(form.textContent).toContain('"saved": true');
+        expect(onRequestResult).toHaveBeenCalledExactlyOnceWith({
+            method: 'post',
+            path: 'items/{id}',
+            statusCode: 200,
+        });
+    });
+
+    it('reports a rejected request without an HTTP status', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Connection lost')));
+        const onRequestResult = vi.fn();
+        const form = await openPage('editItem-5.3.0.html', {onRequestResult});
+
+        await act(() => form.requestSubmit());
+
+        expect(onRequestResult).toHaveBeenCalledExactlyOnceWith({
+            method: 'post',
+            path: 'items/{id}',
+            statusCode: null,
+        });
+        expect(form.textContent).toContain('Connection lost');
     });
 
     it('submits the selected file as multipart form data', async () => {

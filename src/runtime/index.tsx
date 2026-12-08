@@ -1,13 +1,18 @@
-import {type FC, Suspense, lazy, useEffect, useState} from 'react';
+import type {FC} from 'react';
+import type {RuntimeProps} from './types';
+
+import {Suspense, lazy, useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Sandbox} from './sandbox';
 import {getCustomHostStorageKey} from './utils';
 import './index.scss';
 
+export type {RequestResult, RuntimeProps} from './types';
+
 const SandboxDrawer = lazy(() => import('./drawer'));
 
-export const Runtime: FC = () => {
+export const Runtime: FC<RuntimeProps> = ({onRequestResult}) => {
     const [sandbox, setSandbox] = useState<HTMLElement | null>(null);
 
     useEffect(() => {
@@ -23,7 +28,7 @@ export const Runtime: FC = () => {
             window.__DATA__?.props?.pageProps?.data?.viewerConfigParams?.['project-name'] ??
             'unknown-project';
         const props = JSON.parse(decodeURIComponent(sandbox.dataset.props));
-        const sandboxProps = {...props, projectName};
+        const sandboxProps = {...props, projectName, onRequestResult};
         const sandboxKey = props.customHost ? getCustomHostStorageKey(sandboxProps) : undefined;
 
         if (props.presentation === 'drawer') {

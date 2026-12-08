@@ -12,7 +12,7 @@ export type {RequestResult, RuntimeProps} from './types';
 
 const SandboxDrawer = lazy(() => import('./drawer'));
 
-export const Runtime: FC<RuntimeProps> = ({onRequestResult}) => {
+export const Runtime: FC<RuntimeProps> = ({onRequestResult, drawerTriggerContainer}) => {
     const [sandbox, setSandbox] = useState<HTMLElement | null>(null);
 
     useEffect(() => {
@@ -34,7 +34,10 @@ export const Runtime: FC<RuntimeProps> = ({onRequestResult}) => {
         if (props.presentation === 'drawer') {
             return createPortal(
                 <Suspense fallback={null}>
-                    <SandboxDrawer {...sandboxProps} />
+                    <SandboxDrawer
+                        {...sandboxProps}
+                        drawerTriggerContainer={drawerTriggerContainer}
+                    />
                 </Suspense>,
                 sandbox,
                 JSON.stringify([projectName, props.method, props.host, props.path]),

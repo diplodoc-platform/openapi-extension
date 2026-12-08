@@ -1,7 +1,6 @@
 import type {ReactNode, SyntheticEvent} from 'react';
-import type {SandboxProps} from '../includer/models';
-import type {ResponseState} from './types';
 import type {SandboxRequest} from './sandbox';
+import type {ResponseState, SandboxRuntimeProps} from './types';
 
 import {useEffect, useReducer, useState} from 'react';
 import {
@@ -134,7 +133,7 @@ function DrawerForm({
     labels,
     close,
 }: Readonly<{
-    operation: SandboxProps;
+    operation: SandboxRuntimeProps;
     labels: typeof captions.en;
     close: () => void;
 }>) {
@@ -255,7 +254,7 @@ function DrawerForm({
     );
 }
 
-export default function SandboxDrawer(props: Readonly<SandboxProps>) {
+export default function SandboxDrawer(props: Readonly<SandboxRuntimeProps>) {
     const [open, setOpen] = useState(false);
     const labels = document.documentElement.lang.toLowerCase().startsWith('ru')
         ? captions.ru

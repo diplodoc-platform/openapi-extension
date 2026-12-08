@@ -13,7 +13,7 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
     const markdown = [
         '```openapi-sandbox',
         'presentation: drawer',
-        'path: items/{id}',
+        'path: "items/{id}?key=sample-query#sample-fragment"',
         'method: get',
         'host: https://api.example',
         'security:',
@@ -27,6 +27,7 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
     document.body.innerHTML = new MarkdownIt().use(transform()).render(markdown);
     const root = createRoot(document.body.appendChild(document.createElement('div')));
     const fetch = vi.fn().mockResolvedValue(Response.json({item: 'found'}));
+    const onRequestResult = vi.fn().mockRejectedValue(new Error('Observer failed'));
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -34,7 +35,10 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
     try {
         await act(async () =>
             root.render(
-                createElement(ThemeProvider, {theme: 'light', children: createElement(Runtime)}),
+                createElement(ThemeProvider, {
+                    theme: 'light',
+                    children: createElement(Runtime, {onRequestResult}),
+                }),
             ),
         );
         await act(() => vi.dynamicImportSettled());
@@ -109,13 +113,18 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
             form.requestSubmit();
         });
 
-        expect(fetch).toHaveBeenCalledExactlyOnceWith('https://api.example/items/a%2Fb', {
-            method: 'get',
-            headers: {'X-Key': 'sample-key'},
-        });
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(
+            'https://api.example/items/a%2Fb?key=sample-query#sample-fragment',
+            {method: 'get', headers: {'X-Key': 'sample-key'}},
+        );
         expect(response.textContent).toContain('200');
         expect(response.getAttribute('aria-expanded')).toBe('true');
         expect(form.textContent).toContain('"item": "found"');
+        expect(onRequestResult).toHaveBeenCalledExactlyOnceWith({
+            method: 'get',
+            path: 'items/{id}',
+            statusCode: 200,
+        });
     } finally {
         await act(() => root.unmount());
         document.body.replaceChildren();

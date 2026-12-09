@@ -4,6 +4,8 @@ export type RequestResult = {
     method: string;
     path: string;
     statusCode: number | null;
+    apiRoot?: string;
+    documentUrl?: string;
 };
 
 export type RuntimeProps = {

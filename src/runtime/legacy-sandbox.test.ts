@@ -46,9 +46,11 @@ describe('published sandbox pages', () => {
     });
 
     it('submits path, query, headers, API key and JSON from a legacy form', async () => {
-        const fetch = vi
-            .fn<typeof globalThis.fetch>()
-            .mockResolvedValue(Response.json({saved: true}));
+        let completeRequest!: (response: Response) => void;
+        const pending = new Promise<Response>((resolve) => {
+            completeRequest = resolve;
+        });
+        const fetch = vi.fn<typeof globalThis.fetch>().mockReturnValue(pending);
         const onRequestResult = vi.fn();
         vi.stubGlobal('fetch', fetch);
         sessionStorage.setItem('unknown-project_type', 'apiKey');
@@ -59,7 +61,15 @@ describe('published sandbox pages', () => {
             'https://api.example',
         );
 
-        await act(() => form.requestSubmit());
+        const originalUrl = window.location.href;
+        window.history.replaceState(null, '', '/guide/items?revision=test#operation');
+        try {
+            await act(() => form.requestSubmit());
+            window.history.replaceState(null, '', '/guide/another-page');
+            await act(() => completeRequest(Response.json({saved: true})));
+        } finally {
+            window.history.replaceState(null, '', originalUrl);
+        }
 
         expect(fetch).toHaveBeenCalledExactlyOnceWith(
             'https://api.example/items/a%2Fb?q=two+words',
@@ -77,6 +87,8 @@ describe('published sandbox pages', () => {
         expect(onRequestResult).toHaveBeenCalledExactlyOnceWith({
             method: 'post',
             path: 'items/{id}',
+            apiRoot: 'https://api.example',
+            documentUrl: window.location.origin + '/guide/items',
             statusCode: 200,
         });
     });
@@ -91,6 +103,8 @@ describe('published sandbox pages', () => {
         expect(onRequestResult).toHaveBeenCalledExactlyOnceWith({
             method: 'post',
             path: 'items/{id}',
+            apiRoot: 'https://api.example',
+            documentUrl: window.location.origin + window.location.pathname,
             statusCode: null,
         });
         expect(form.textContent).toContain('Connection lost');

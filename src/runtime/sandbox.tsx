@@ -24,6 +24,18 @@ export type SandboxRequest = {
     body?: string | FormData;
 };
 
+function getApiRoot(host: string) {
+    try {
+        const {origin, pathname, protocol} = new URL(host || '/', document.baseURI);
+
+        return protocol === 'http:' || protocol === 'https:'
+            ? origin + pathname.replace(/\/+$/, '')
+            : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void) {
     const refs = {
         path: useRef<Params>(null),
@@ -69,12 +81,21 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
 
         if (onRequestResult) {
             const [path] = props.path.split(/[?#]/, 1);
+            const apiRoot = requestHost === defaultHost ? getApiRoot(defaultHost) : undefined;
+            const {origin, pathname} = window.location;
+            const report = (statusCode: number | null) =>
+                onRequestResult({
+                    method,
+                    path,
+                    statusCode,
+                    apiRoot,
+                    documentUrl: origin + pathname,
+                });
 
             request
                 .then(
-                    (response) =>
-                        onRequestResult({method, path, statusCode: response.status || null}),
-                    () => onRequestResult({method, path, statusCode: null}),
+                    (response) => report(response.status || null),
+                    () => report(null),
                 )
                 .catch(() => undefined);
         }

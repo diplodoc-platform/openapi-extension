@@ -139,6 +139,8 @@ it('opens an opt-in drawer and sends the documented operation directly', async (
             method: 'get',
             path: 'items/{id}',
             statusCode: 200,
+            apiRoot: 'https://api.example',
+            documentUrl: window.location.origin + window.location.pathname,
         });
     } finally {
         await act(() => root.unmount());

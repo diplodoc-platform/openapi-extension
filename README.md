@@ -160,6 +160,10 @@ template before parameter substitution, with the query string and fragment remov
 `statusCode` is `null` when the browser has no HTTP status. The sandbox displays the API
 result independently of the callback.
 
+The result also includes `documentUrl` as captured at submission and `apiRoot` for the
+configured server. Both addresses omit URL credentials, query strings, and fragments.
+A manually overridden server is omitted from `apiRoot`.
+
 ## Development
 
 ```bash

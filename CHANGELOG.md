@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.3.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.2.0...v7.3.0) (2026-12-09)
+
+
+### Features
+
+* support placing the OpenAPI drawer trigger in a host container ([082b866](https://github.com/diplodoc-platform/openapi-extension/commit/082b8668d3a60bf201c7440b438cc173bb0365a4))
+
 ## [7.2.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.1.0...v7.2.0) (2026-12-08)
 
 

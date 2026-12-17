@@ -1,17 +1,17 @@
 import type {FC, SyntheticEvent} from 'react';
 import type {FormState, SandboxRuntimeProps} from './types';
 
-import {useRef, useState} from 'react';
+import {useContext, useRef, useState} from 'react';
 import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
 
 import {Text, yfmSandbox} from '../plugin/constants';
 
 import {BodyFormData, BodyJson, Column, Params, Result, Security} from './components';
+import {SandboxScope} from './hooks/useAuthSessionStorage';
 import {
     collectErrors,
     collectValues,
     getCustomHost,
-    getCustomHostStorageKey,
     prepareRequest,
     storeCustomHost,
 } from './utils';
@@ -24,6 +24,15 @@ export type SandboxRequest = {
     body?: string | FormData;
 };
 
+function joinEndpoint(host: string, path: string) {
+    let end = host.length;
+    while (end && host[end - 1] === '/') {
+        end--;
+    }
+
+    return host.slice(0, end) + '/' + path.replace(/^\/+/, '');
+}
+
 export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void) {
     const refs = {
         path: useRef<Params>(null),
@@ -33,18 +42,19 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
         bodyFormData: useRef<BodyFormData>(null),
     };
     const defaultHost = props.host ?? '';
-    const hostStorageKey = props.customHost ? getCustomHostStorageKey(props) : null;
+    const scope = useContext(SandboxScope);
+    const hostStorageKey = props.customHost ? scope : null;
     const [host, setHost] = useState(() =>
         hostStorageKey ? getCustomHost(hostStorageKey, defaultHost) : defaultHost,
     );
 
     const requestHost = props.customHost ? host.trim() || defaultHost : defaultHost;
+    const endpoint = joinEndpoint(requestHost, props.path);
 
     const getRequest = (): SandboxRequest => {
         const values = collectValues(refs) as FormState;
-        const base = requestHost.endsWith('/') ? requestHost : requestHost + '/';
         const {url, headers, body} = prepareRequest(
-            base + props.path.replace(/^\/+/, ''),
+            endpoint,
             values,
             props.projectName,
             props.bodyType,
@@ -122,7 +132,7 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
         </>
     );
 
-    return {hostField, parameters, requestHost, getRequest, submit};
+    return {hostField, parameters, endpoint, getRequest, submit};
 }
 
 export const Sandbox: FC<SandboxRuntimeProps> = (props) => {

@@ -1,10 +1,11 @@
 import type {V3SecurityType} from '../../includer/models';
 
-import {createContext, useCallback, useContext, useState} from 'react';
+import {createContext, useCallback, useState} from 'react';
 
 import {getSelectedAuth, setAuth as setAuthFromUtils} from '../utils';
 
-export const OAuthScope = createContext<string | undefined>(undefined);
+// A null scope marks indistinguishable copies that cannot persist across reloads.
+export const SandboxScope = createContext<string | null>(null);
 
 const statePrefix = 'yfm-sandbox:oauth:';
 
@@ -15,17 +16,33 @@ export function createOAuthState(scope: string) {
     return state;
 }
 
-function matchesOAuthState(scope: string | undefined, state: string | null) {
-    if (!scope) {
-        return !state?.startsWith(statePrefix);
+// Resolve callbacks before mounting any form, including lazy drawers.
+export function restoreOAuth(
+    targets: {scope: string; temporaryScope?: string; element: HTMLElement}[],
+) {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const token = params.get('access_token');
+    const state = params.get('state');
+    if (!token || !state?.startsWith(statePrefix)) {
+        return;
     }
 
-    if (!state || sessionStorage.getItem(statePrefix + scope) !== state) {
-        return false;
+    const target = targets.find(({scope}) => sessionStorage.getItem(statePrefix + scope) === state);
+    if (!target) {
+        return;
     }
 
-    sessionStorage.removeItem(statePrefix + scope);
-    return true;
+    sessionStorage.removeItem(statePrefix + target.scope);
+    const url = new URL(window.location.href);
+    url.hash = '';
+    window.history.replaceState(window.history.state, document.title, url);
+    if (!target.temporaryScope) {
+        setAuthFromUtils(target.scope, {type: 'oauth2', value: token});
+        target.element
+            .closest('.openapi')
+            ?.querySelector<HTMLElement>('.yfm-tab:nth-child(2)')
+            ?.click();
+    }
 }
 
 type UseAuthSessionStorageProps = {
@@ -42,10 +59,10 @@ export const useAuthSessionStorage = (
     props: UseAuthSessionStorageProps,
 ): UseAuthSessionStorageResult => {
     const {projectName} = props;
-    const scope = useContext(OAuthScope);
-    const [state, setState] = useState<{type: V3SecurityType | undefined; value: string}>(
-        createGetInitialAuthFunction(props, scope),
-    );
+    const [state, setState] = useState<{type: V3SecurityType | undefined; value: string}>(() => {
+        const saved = getSelectedAuth(projectName);
+        return {type: saved.type ?? props.initialType, value: saved.value ?? ''};
+    });
 
     const setAuth = useCallback(
         (newAuth: {type: V3SecurityType; value: string}) => {
@@ -57,35 +74,3 @@ export const useAuthSessionStorage = (
 
     return [state, setAuth];
 };
-
-function createGetInitialAuthFunction(
-    {projectName, initialType}: UseAuthSessionStorageProps,
-    scope?: string,
-) {
-    return () => {
-        const hash = window.location.hash;
-        if (hash.includes('access_token=')) {
-            const searchParams = new URLSearchParams(hash.slice(1));
-            const tokenValue = searchParams.get('access_token');
-            if (tokenValue && matchesOAuthState(scope, searchParams.get('state'))) {
-                if (!scope) {
-                    document
-                        .querySelector('.openapi')
-                        ?.querySelector<HTMLDivElement>('.yfm-tab:nth-child(2)')
-                        ?.click();
-                }
-                const newUrl = new URL(window.location.toString());
-                newUrl.hash = '';
-                window.history.replaceState(null, document.title, newUrl);
-                const auth = {type: 'oauth2' as const, value: tokenValue};
-                setAuthFromUtils(projectName, auth);
-                return auth;
-            }
-        }
-
-        return {
-            type: getSelectedAuth(projectName).type ?? initialType,
-            value: getSelectedAuth(projectName).value ?? '',
-        };
-    };
-}

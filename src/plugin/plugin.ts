@@ -1,5 +1,7 @@
 import type {MarkdownIt, Token} from 'markdown-it';
+import type {SandboxProps} from '../includer/models';
 
+import {createHash} from 'node:crypto';
 import {load} from 'js-yaml';
 
 function isSandboxBlock(token: Token) {
@@ -11,7 +13,14 @@ function applyTransforms({tokens}: {tokens: Token[]}) {
 
     if (blocks.length) {
         blocks.forEach((token) => {
-            const props = load(token.content) as {presentation?: string} | null;
+            const props = load(token.content) as (SandboxProps & {sandboxId?: string}) | null;
+
+            // Keep examples and schemas out of storage keys. A distinct sandboxId in the
+            // source also distinguishes otherwise identical fences.
+            if (props?.security?.length || props?.customHost) {
+                props.sandboxId = createHash('sha256').update(JSON.stringify(props)).digest('hex');
+            }
+
             token.type =
                 props?.presentation === 'drawer'
                     ? 'openapi_sandbox_drawer'

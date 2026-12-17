@@ -150,10 +150,20 @@ For details about the processing stages, see:
 The runtime is exported as `@diplodoc/openapi-extension/runtime`. It renders the interactive UI into `.yfm-openapi-sandbox-js` placeholders produced by the transform plugin.
 
 Mount one `Runtime` per document. Each valid block gets its own form, including repeated
-operations and mixed inline and drawer layouts. On pages with multiple operations, credentials
-and custom hosts are scoped to each block. Implicit OAuth providers must return the supplied
-`state` so the token reaches the initiating form. The runtime skips malformed blocks and
+operations and mixed inline and drawer layouts. The runtime skips malformed blocks and
 updates the forms when navigation replaces the article.
+
+Credentials and custom hosts are scoped to a block even when it is the only one on the page.
+The plugin fingerprints the block definition, so moving a block preserves its settings.
+Changing the definition or upgrading from project-wide credentials may require signing in
+and entering a custom host again. Implicit OAuth providers must return the supplied
+`state` so the token reaches the initiating form.
+
+For identical fences, add a distinct `sandboxId` to each definition (for example,
+`sandboxId: primary` and `sandboxId: secondary`). Without distinct IDs, identical blocks
+keep independent live forms but cannot restore credentials or hosts across reloads.
+Implicit OAuth is unavailable for these ambiguous blocks. Regenerate older HTML with
+the updated plugin if it contains multiple blocks for the same endpoint.
 
 The runtime requires Gravity UI UIKit 8 and React/React DOM 18 or 19.
 

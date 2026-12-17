@@ -4,10 +4,9 @@ import type {RuntimeProps} from './types';
 import {Component, Suspense, lazy} from 'react';
 import {createPortal} from 'react-dom';
 
-import {OAuthScope} from './hooks/useAuthSessionStorage';
+import {SandboxScope} from './hooks/useAuthSessionStorage';
 import {useSandboxTargets} from './hooks/useSandboxTargets';
 import {Sandbox} from './sandbox';
-import {getCustomHostStorageKey} from './utils';
 import './index.scss';
 
 export type {RequestResult, RuntimeProps} from './types';
@@ -29,34 +28,15 @@ class SandboxBoundary extends Component<PropsWithChildren> {
 
 export const Runtime: FC<RuntimeProps> = ({onRequestResult, drawerTriggerContainer}) => {
     const targets = useSandboxTargets();
-    if (!targets.length) {
-        return null;
-    }
-
-    const projectName =
-        window.__DATA__?.props?.pageProps?.data?.viewerConfigParams?.['project-name'] ??
-        'unknown-project';
     const drawers = targets.filter(({props}) => props.presentation === 'drawer');
     const trigger = drawers.length === 1 ? drawerTriggerContainer : null;
 
-    return targets.map(({container, props, id, isolated}) => {
-        let operationKey = projectName;
-        if (isolated || props.customHost) {
-            try {
-                operationKey = getCustomHostStorageKey({...props, projectName});
-            } catch {
-                // JSON strings can contain unpaired surrogates that cannot be URI-encoded.
-                return null;
-            }
-        }
-
-        // Authorization and custom hosts use the project name as their storage namespace.
-        const scope = isolated ? JSON.stringify([operationKey, props.host, id]) : undefined;
-        const sandboxProps = {...props, projectName: scope ?? projectName, onRequestResult};
+    return targets.map(({container, props, id, scope, temporaryScope}) => {
+        const sandboxProps = {...props, projectName: temporaryScope ?? scope, onRequestResult};
 
         return createPortal(
             <SandboxBoundary>
-                <OAuthScope.Provider value={scope}>
+                <SandboxScope.Provider value={temporaryScope ? null : scope}>
                     {props.presentation === 'drawer' ? (
                         <Suspense fallback={null}>
                             <SandboxDrawer {...sandboxProps} drawerTriggerContainer={trigger} />
@@ -64,10 +44,10 @@ export const Runtime: FC<RuntimeProps> = ({onRequestResult, drawerTriggerContain
                     ) : (
                         <Sandbox {...sandboxProps} />
                     )}
-                </OAuthScope.Provider>
+                </SandboxScope.Provider>
             </SandboxBoundary>,
             container,
-            JSON.stringify([id, operationKey]),
+            id,
         );
     });
 };

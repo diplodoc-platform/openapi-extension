@@ -139,7 +139,7 @@ function DrawerForm({
     close: () => void;
 }>) {
     const [, refreshExamples] = useReducer((revision: number) => revision + 1, 0);
-    const {parameters, hostField, requestHost, getRequest, submit} = useSandboxForm(
+    const {parameters, hostField, endpoint, getRequest, submit} = useSandboxForm(
         operation,
         refreshExamples,
     );
@@ -198,7 +198,7 @@ function DrawerForm({
                 </header>
                 <pre className={yfmSandbox('endpoint')}>
                     <code>
-                        {operation.method.toUpperCase()} {requestHost}/{operation.path}
+                        {operation.method.toUpperCase()} {endpoint}
                     </code>
                 </pre>
                 <Section

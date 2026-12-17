@@ -42,8 +42,9 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
 
     const getRequest = (): SandboxRequest => {
         const values = collectValues(refs) as FormState;
+        const base = requestHost.endsWith('/') ? requestHost : requestHost + '/';
         const {url, headers, body} = prepareRequest(
-            requestHost + '/' + props.path,
+            base + props.path.replace(/^\/+/, ''),
             values,
             props.projectName,
             props.bodyType,

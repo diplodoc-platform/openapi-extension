@@ -1,9 +1,10 @@
 import type {V3SecurityOAuthImplicit} from '../../includer/models';
 
-import {type FC, useState} from 'react';
+import {type FC, useContext, useState} from 'react';
 import {Button, Checkbox, Col, Flex, Row, Text, TextArea} from '@gravity-ui/uikit';
 
 import {yfmSandbox} from '../../plugin/constants';
+import {OAuthScope, createOAuthState} from '../hooks/useAuthSessionStorage';
 
 type SecurityOAuthImplicitProps = V3SecurityOAuthImplicit & {
     close: () => void;
@@ -20,6 +21,7 @@ export const SecurityOAuthImplicit: FC<SecurityOAuthImplicitProps> = (props) => 
         close,
         setAuth,
     } = props;
+    const scope = useContext(OAuthScope);
     const [clientId, setClientId] = useState<string>('');
     const [token, setToken] = useState<string>(initialValue);
     const [selectedScopes, setSelectedScopes] = useState<Record<string, boolean>>({});
@@ -39,6 +41,9 @@ export const SecurityOAuthImplicit: FC<SecurityOAuthImplicitProps> = (props) => 
         url.searchParams.set('response_type', 'token');
         url.searchParams.set('redirect_uri', window.location.href);
         url.searchParams.set('client_id', clientId);
+        if (scope) {
+            url.searchParams.set('state', createOAuthState(scope));
+        }
 
         Object.entries(selectedScopes).forEach(([scope, isActive]) => {
             if (isActive) {

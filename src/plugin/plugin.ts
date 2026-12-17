@@ -29,6 +29,7 @@ function applyTransforms({tokens}: {tokens: Token[]}) {
 const openapiSandboxPlugin = (md: MarkdownIt) => {
     md.renderer.rules.openapi_sandbox_drawer = (tokens, index, _options, _env, renderer) =>
         `<div${renderer.renderAttrs(tokens[index])}></div>\n`;
+    md.renderer.rules.openapi_sandbox_block = md.renderer.rules.openapi_sandbox_drawer;
 
     try {
         md.core.ruler.after('fence', 'openapi-sandbox', applyTransforms);

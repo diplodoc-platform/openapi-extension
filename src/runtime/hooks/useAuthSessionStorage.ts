@@ -2,7 +2,7 @@ import type {V3SecurityType} from '../../includer/models';
 
 import {createContext, useCallback, useState} from 'react';
 
-import {getSelectedAuth, setAuth as setAuthFromUtils} from '../utils';
+import {authPrefix, getSelectedAuth, setAuth as setAuthFromUtils} from '../utils';
 
 // A null scope marks indistinguishable copies that cannot persist across reloads.
 export const SandboxScope = createContext<string | null>(null);
@@ -10,10 +10,30 @@ export const SandboxScope = createContext<string | null>(null);
 const statePrefix = 'yfm-sandbox:oauth:';
 
 // Only the operation that started an implicit flow may consume its URL fragment.
-export function createOAuthState(scope: string) {
+export function createOAuthState(scope: string, authScope: string) {
     const state = statePrefix + crypto.getRandomValues(new Uint32Array(4)).join('-');
-    sessionStorage.setItem(statePrefix + scope, state);
+    const prefix = authPrefix(scope);
+    sessionStorage.setItem(prefix + 'state', state);
+    sessionStorage.setItem(prefix + 'destination', authScope);
     return state;
+}
+
+// Drop all origins, inactive drawer schemes and pending redirects for these blocks only.
+export function forgetSandboxAuth(scopes: ReadonlySet<string>) {
+    if (!scopes.size) {
+        return;
+    }
+
+    const prefixes = Array.from(scopes, authPrefix);
+    try {
+        for (const key of Object.keys(sessionStorage)) {
+            if (prefixes.some((prefix) => key.startsWith(prefix))) {
+                sessionStorage.removeItem(key);
+            }
+        }
+    } catch {
+        // Storage access can be disabled for embedded pages.
+    }
 }
 
 // Resolve callbacks before mounting any form, including lazy drawers.
@@ -27,17 +47,22 @@ export function restoreOAuth(
         return;
     }
 
-    const target = targets.find(({scope}) => sessionStorage.getItem(statePrefix + scope) === state);
+    const target = targets.find(
+        ({scope}) => sessionStorage.getItem(authPrefix(scope) + 'state') === state,
+    );
     if (!target) {
         return;
     }
 
-    sessionStorage.removeItem(statePrefix + target.scope);
+    const prefix = authPrefix(target.scope);
+    const destination = sessionStorage.getItem(prefix + 'destination');
+    sessionStorage.removeItem(prefix + 'state');
+    sessionStorage.removeItem(prefix + 'destination');
     const url = new URL(window.location.href);
     url.hash = '';
     window.history.replaceState(window.history.state, document.title, url);
-    if (!target.temporaryScope) {
-        setAuthFromUtils(target.scope, {type: 'oauth2', value: token});
+    if (!target.temporaryScope && destination?.startsWith(prefix)) {
+        setAuthFromUtils(destination, {type: 'oauth2', value: token});
         target.element
             .closest('.openapi')
             ?.querySelector<HTMLElement>('.yfm-tab:nth-child(2)')

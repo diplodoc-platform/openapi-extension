@@ -12,10 +12,16 @@ import {SecurityTab} from './Security';
 interface DrawerSecurityProps {
     security: OpenAPIV3.SecuritySchemeObject[];
     projectName: string;
+    startOAuth?: () => string;
     onUpdate: () => void;
 }
 
-export function DrawerSecurity({security, projectName, onUpdate}: Readonly<DrawerSecurityProps>) {
+export function DrawerSecurity({
+    security,
+    projectName,
+    startOAuth,
+    onUpdate,
+}: Readonly<DrawerSecurityProps>) {
     const [auth, setAuth] = useAuthSessionStorage({projectName, initialType: security[0]?.type});
     const scheme = security.find(({type}) => type === auth.type) ?? security[0];
     const value = auth.type === scheme.type ? auth.value : '';
@@ -30,8 +36,7 @@ export function DrawerSecurity({security, projectName, onUpdate}: Readonly<Drawe
             return;
         }
 
-        const keyFor = (schemeType: V3SecurityType) =>
-            `yfm-sandbox:drawer-auth:${encodeURIComponent(projectName)}:${schemeType}`;
+        const keyFor = (schemeType: V3SecurityType) => `${projectName}:drawer:${schemeType}`;
         if (auth.type) {
             sessionStorage.setItem(keyFor(auth.type), auth.value);
         }
@@ -65,6 +70,7 @@ export function DrawerSecurity({security, projectName, onUpdate}: Readonly<Drawe
             ) : (
                 <SecurityTab
                     key={scheme.type}
+                    startOAuth={startOAuth}
                     security={scheme}
                     initialValue={value}
                     setAuth={save}

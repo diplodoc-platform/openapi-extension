@@ -91,6 +91,23 @@ export const prepareBody = ({
     }
 };
 
+export function authPrefix(scope: string) {
+    return 'yfm-sandbox:auth:' + scope + ':';
+}
+
+// Use the same URL resolution as fetch, including relative URLs and default ports.
+export function getAuthScope(scope: string, endpoint: string) {
+    try {
+        const url = new URL(endpoint, globalThis.document?.baseURI);
+        if (url.protocol === 'https:' || url.protocol === 'http:') {
+            return authPrefix(scope) + url.origin;
+        }
+    } catch {
+        // The user can be in the middle of editing the host.
+    }
+    return null;
+}
+
 export const prepareRequest = (
     urlTemplate: string,
     {search, headers, path, bodyJson, bodyFormData}: FormState,
@@ -108,9 +125,10 @@ export const prepareRequest = (
         searchParams.append(key, value);
     });
 
-    if (security) {
+    const authScope = getAuthScope(projectName, requestUrl);
+    if (security && authScope) {
         for (const item of security) {
-            const value = getAuthByType(projectName, item.type).value;
+            const value = getAuthByType(authScope, item.type).value;
             if (isV3SecurityApiKey(item) && value) {
                 if (item.in === 'header') {
                     preparedHeaders[item.name] = value;

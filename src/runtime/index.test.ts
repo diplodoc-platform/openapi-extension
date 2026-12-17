@@ -42,6 +42,22 @@ async function renderRuntime(props: RuntimeProps = {}) {
     await act(() => vi.dynamicImportSettled());
 }
 
+async function openDrawer(index = 0) {
+    const triggers = article.querySelectorAll<HTMLButtonElement>('[aria-haspopup="dialog"]');
+    await act(() => triggers[index].click());
+    const form = document.querySelector<HTMLFormElement>('.g-drawer_open form');
+    assert(form);
+    return form;
+}
+
+async function remount(...blocks: object[]) {
+    await act(() => root.render(null));
+    if (blocks.length) {
+        article.innerHTML = renderBlocks(...blocks);
+    }
+    await renderRuntime();
+}
+
 async function enter(form: HTMLFormElement, selector: string, value: string) {
     const input = form.querySelector<HTMLInputElement>(selector);
     assert(input);
@@ -54,13 +70,17 @@ async function enter(form: HTMLFormElement, selector: string, value: string) {
     });
 }
 
+function createPage() {
+    article = document.body.appendChild(document.createElement('article'));
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+}
+
 beforeEach(() => {
     fetch.mockReset();
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('matchMedia', () => new EventTarget());
-    article = document.body.appendChild(document.createElement('article'));
-    root = createRoot(document.body.appendChild(document.createElement('div')));
+    createPage();
 });
 
 afterEach(async () => {
@@ -207,8 +227,8 @@ it('keeps triggers, credentials and requests local to each drawer even for ident
     await act(() => triggers[0].click());
     const first = document.querySelector<HTMLFormElement>('.g-drawer_open form');
     assert(first);
-    await enter(first, '[type=password]', 'first-key');
     await enter(first, '[name=host]', 'https://first.example');
+    await enter(first, '[type=password]', 'first-key');
     await act(() => first.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click());
     await act(() => triggers[1].click());
     const second = document.querySelector<HTMLFormElement>('.g-drawer_open form');
@@ -239,6 +259,12 @@ it('keeps triggers, credentials and requests local to each drawer even for ident
         [{method: 'get', path: operation.path, statusCode: 200}],
         [{method: 'post', path: 'orders/{id}', statusCode: 201}],
     ]);
+
+    await act(async () => article.children[0].remove());
+    expect(Object.values(sessionStorage)).not.toContain('first-key');
+    expect(Object.values(sessionStorage)).toContain('second-key');
+    await act(() => root.render(null));
+    expect(Object.values(sessionStorage)).not.toContain('second-key');
 });
 
 const secured = {
@@ -352,6 +378,161 @@ it('isolates identical copies added after the first form was authorized', async 
     expect(await submitForms()).toEqual([null, null]);
     await act(async () => article.children[0].remove());
     expect(await submitForms()).toEqual([null]);
+
+    await remount();
+    expect(await submitForms()).toEqual([null]);
+    // Recreate both the article and React root with the same tab storage.
+    await act(() => root.unmount());
+    document.body.replaceChildren();
+    createPage();
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    expect(await submitForms()).toEqual([null]);
+});
+
+it('invalidates an outstanding OAuth redirect even if the duplicate disappears before return', async () => {
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    const state = await startOAuth(article.children[0]);
+
+    await act(async () => article.insertAdjacentHTML('beforeend', renderBlocks(secured)));
+    await act(async () => article.children[0].remove());
+    await reloadWithToken(state, secured);
+
+    expect(await submitForms()).toEqual([null]);
+});
+
+it('forgets active and inactive drawer credentials only for the ambiguous block', async () => {
+    const block = {
+        ...drawer,
+        security: [
+            {type: 'apiKey', in: 'header', name: 'X-Key'},
+            {type: 'oauth2', 'x-inline': true},
+        ],
+    };
+    const sibling = {...block, sandboxId: 'other'};
+    article.innerHTML = renderBlocks(block, sibling);
+    await renderRuntime();
+    const other = await openDrawer(1);
+    await enter(other, '[type=password]', 'keep');
+    await act(() => other.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click());
+    const original = await openDrawer();
+    await enter(original, '[type=password]', 'first-key');
+    await act(() => original.querySelector<HTMLInputElement>('[value=oauth2]')?.click());
+    await enter(original, '[type=password]', 'first-token');
+
+    await act(async () => article.insertAdjacentHTML('beforeend', renderBlocks(block)));
+    await remount(block, sibling);
+    const copy = await openDrawer();
+    fetch.mockImplementation(async () => new Response('ok'));
+    await act(async () => copy.requestSubmit());
+    await act(() => copy.querySelector<HTMLInputElement>('[value=apiKey]')?.click());
+    await act(async () => copy.requestSubmit());
+    await act(() => copy.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click());
+    const kept = await openDrawer(1);
+    await act(async () => kept.requestSubmit());
+
+    expect(fetch.mock.calls.map(([, options]) => options?.headers)).toEqual([
+        {},
+        {},
+        {'X-Key': 'keep'},
+    ]);
+    expect(Object.values(sessionStorage)).not.toContain('first-key');
+    expect(Object.values(sessionStorage)).not.toContain('first-token');
+});
+
+it('keeps bearer credentials on the same origin and excludes them after changing hosts', async () => {
+    const block = {...secured, customHost: true};
+    article.innerHTML = renderBlocks(block);
+    await renderRuntime();
+    const state = await startOAuth(article.children[0]);
+    await reloadWithToken(state, block);
+    const form = article.querySelector('form');
+    assert(form);
+    await enter(form, '[name=host]', 'https://API.example:443/v2');
+    expect(await submitForms()).toEqual(['Bearer sample']);
+
+    await enter(form, '[name=host]', 'https://other.example');
+    expect(await submitForms()).toEqual([null]);
+    expect(fetch.mock.calls[0][0]).toBe('https://other.example/items');
+    await remount(block);
+    expect(await submitForms()).toEqual([null]);
+});
+
+it('keeps a custom origin selected for OAuth separate from the configured host', async () => {
+    const block = {...secured, customHost: true};
+    article.innerHTML = renderBlocks(block);
+    await renderRuntime();
+    const form = article.querySelector('form');
+    assert(form);
+    await enter(form, '[name=host]', 'https://selected.example');
+    const state = await startOAuth(article.children[0]);
+    await reloadWithToken(state, block);
+
+    const returned = article.querySelector('form');
+    assert(returned);
+    expect(returned.querySelector<HTMLInputElement>('[name=host]')?.value).toBe(
+        'https://selected.example',
+    );
+    expect(await submitForms()).toEqual(['Bearer sample']);
+    expect(fetch.mock.calls[0][0]).toBe('https://selected.example/items');
+    await enter(returned, '[name=host]', '');
+    expect(await submitForms()).toEqual([null]);
+});
+
+it('does not attach a pending token to a different host restored on return', async () => {
+    const block = {...secured, customHost: true};
+    article.innerHTML = renderBlocks(block);
+    await renderRuntime();
+    const form = article.querySelector('form');
+    assert(form);
+    await enter(form, '[name=host]', 'https://selected.example');
+    const state = await startOAuth(article.children[0]);
+    // Another tab can change the stored host while the provider is open.
+    localStorage.clear();
+
+    await reloadWithToken(state, block);
+    expect(await submitForms()).toEqual([null]);
+    expect(fetch.mock.calls[0][0]).toBe('https://api.example/items');
+    expect(window.location.hash).toBe('');
+});
+
+it('does not copy an API key to another port, scheme or host in the drawer', async () => {
+    const block = {
+        ...drawer,
+        customHost: true,
+        security: [{type: 'apiKey', in: 'query', name: 'key'}],
+    };
+    article.innerHTML = renderBlocks(block);
+    fetch.mockImplementation(async () => new Response('ok'));
+    await renderRuntime();
+    const form = await openDrawer();
+    await enter(form, '[type=password]', 'only-first');
+    const examples = [...form.querySelectorAll('button')].find(
+        (item) => item.textContent === 'Request code',
+    );
+    assert(examples);
+    await act(() => examples.click());
+    const code = () => form.querySelector('section pre')?.textContent;
+    expect(code()).toContain('key=only-first');
+    await act(async () => form.requestSubmit());
+    expect(fetch.mock.calls[0][0]).toBe('https://api.example/items/initial?key=only-first');
+
+    for (const host of [
+        'https://api.example:8443',
+        'http://api.example',
+        'https://other.example',
+    ]) {
+        await enter(form, '[name=host]', host);
+        expect(form.querySelector<HTMLInputElement>('[type=password]')?.value).toBe('');
+        expect(code()).toContain(host);
+        expect(code()).not.toContain('only-first');
+        await act(async () => form.requestSubmit());
+        expect(fetch.mock.calls.at(-1)?.[0]).toBe(host + '/items/initial');
+    }
+    await enter(form, '[type=password]', 'only-other');
+    await act(async () => form.requestSubmit());
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe('https://other.example/items/initial?key=only-other');
 });
 
 it('discards the token if the initiating block became ambiguous during OAuth', async () => {
@@ -391,19 +572,12 @@ it('restores a custom host and API key to the same drawer after reordering', asy
         security: [{type: 'apiKey', in: 'header', name: 'X-Key'}],
     };
     const second = {...first, sandboxId: 'second'};
-    async function openDrawer(index: number) {
-        const triggers = article.querySelectorAll<HTMLButtonElement>('[aria-haspopup="dialog"]');
-        await act(() => triggers[index].click());
-        const form = document.querySelector<HTMLFormElement>('.g-drawer_open form');
-        assert(form);
-        return form;
-    }
     article.innerHTML = renderBlocks(first, second);
     fetch.mockImplementation(async () => new Response('ok'));
     await renderRuntime();
     const form = await openDrawer(1);
-    await enter(form, '[type=password]', 'second-key');
     await enter(form, '[name=host]', 'https://second.example');
+    await enter(form, '[type=password]', 'second-key');
     await act(async () => form.requestSubmit());
 
     await act(() => root.render(null));

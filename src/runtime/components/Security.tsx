@@ -23,6 +23,7 @@ import {Column, SecurityApiKey, SecurityOAuthImplicit, SecurityOAuthInline} from
 type SecurityProps = {
     security?: OpenAPIV3.SecuritySchemeObject[];
     projectName: string;
+    startOAuth?: () => string;
 };
 
 export const Security: FC<SecurityProps> = (props) => {
@@ -81,6 +82,7 @@ export const Security: FC<SecurityProps> = (props) => {
                             </Box>
                             <Box paddingBlockStart="spacing-4">
                                 <SecurityTab
+                                    startOAuth={props.startOAuth}
                                     close={close}
                                     security={activeSecurityTab}
                                     initialValue={auth.type === activeType ? auth.value : ''}
@@ -195,11 +197,13 @@ function useEnhance({projectName, security}: SecurityProps) {
 }
 
 export function SecurityTab({
+    startOAuth,
     security,
     close,
     initialValue,
     setAuth,
 }: {
+    startOAuth?: () => string;
     security: OpenAPIV3.SecuritySchemeObject;
     close: () => void;
     initialValue: string;
@@ -231,6 +235,7 @@ export function SecurityTab({
         return (
             <SecurityOAuthImplicit
                 {...security}
+                startOAuth={startOAuth}
                 close={close}
                 initialValue={initialValue}
                 setAuth={setAuth}

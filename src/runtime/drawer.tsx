@@ -139,10 +139,8 @@ function DrawerForm({
     close: () => void;
 }>) {
     const [, refreshExamples] = useReducer((revision: number) => revision + 1, 0);
-    const {parameters, hostField, endpoint, getRequest, submit} = useSandboxForm(
-        operation,
-        refreshExamples,
-    );
+    const {parameters, hostField, endpoint, authScope, startOAuth, getRequest, submit} =
+        useSandboxForm(operation, refreshExamples);
     const [authOpen, setAuthOpen] = useState(true);
     const [paramsOpen, setParamsOpen] = useState(true);
     const [examplesOpen, setExamplesOpen] = useState(false);
@@ -206,10 +204,12 @@ function DrawerForm({
                     expanded={authOpen}
                     onToggle={() => setAuthOpen(!authOpen)}
                 >
-                    {operation.security?.length ? (
+                    {operation.security?.length && authScope ? (
                         <DrawerSecurity
+                            key={authScope}
                             security={operation.security}
-                            projectName={operation.projectName}
+                            projectName={authScope}
+                            startOAuth={startOAuth}
                             onUpdate={refreshExamples}
                         />
                     ) : (

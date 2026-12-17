@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 
 import {getCustomHostStorageKey} from '../utils';
 
-import {restoreOAuth} from './useAuthSessionStorage';
+import {forgetSandboxAuth, restoreOAuth} from './useAuthSessionStorage';
 
 const selector = '.yfm-openapi-sandbox-js[data-props]';
 
@@ -29,10 +29,26 @@ function portalContainer(element: HTMLElement) {
     return slot;
 }
 
-function removeSlot({element, container}: Target) {
-    if (container !== element) {
-        container.remove();
+function releaseTargets(current: Map<HTMLElement, Target>, next?: Map<HTMLElement, Target>) {
+    const discarded = new Set<string>();
+    for (const [element, target] of current) {
+        const replacement = next?.get(element);
+        if (!replacement && target.container !== element) {
+            target.container.remove();
+        }
+        if (target.temporaryScope && target !== replacement) {
+            discarded.add(target.temporaryScope);
+        }
     }
+
+    // Only invalidate the permanent scope when entering ambiguity. Reordering
+    // existing copies must leave their independent temporary credentials intact.
+    next?.forEach((target, element) => {
+        if (target.temporaryScope && current.get(element) !== target) {
+            discarded.add(target.scope);
+        }
+    });
+    forgetSandboxAuth(discarded);
 }
 
 function validList(items: unknown, key: 'name' | 'type') {
@@ -144,15 +160,11 @@ export function useSandboxTargets() {
                 });
             }
 
-            for (const [element, target] of current) {
-                if (!next.has(element)) {
-                    removeSlot(target);
-                }
-            }
-
-            current = next;
             const targets = [...next.values()];
+            // Consume a matching callback first so an ambiguous token is removed from the URL.
             restoreOAuth(targets);
+            releaseTargets(current, next);
+            current = next;
             setTargets(targets);
         }
 
@@ -169,7 +181,7 @@ export function useSandboxTargets() {
         });
         return () => {
             observer.disconnect();
-            current.forEach(removeSlot);
+            releaseTargets(current);
         };
     }, []);
 

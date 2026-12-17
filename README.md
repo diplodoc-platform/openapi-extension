@@ -69,8 +69,8 @@ The includer entry point is exported as `@diplodoc/openapi-extension/includer`. 
 
 The `sandbox` option accepts `host` and `customHost`. YFM preset variables in `host` are
 resolved while the pages are generated. Set `customHost: true` to show a host input in each
-sandbox; its last submitted value is stored per project, specification revision and operation.
-Submitting an empty value restores the configured `host`.
+sandbox. Submitting a request or starting implicit OAuth saves the selected host per project,
+specification revision and operation. Submitting an empty value restores the configured `host`.
 
 ```yaml
 sandbox:
@@ -154,6 +154,9 @@ operations and mixed inline and drawer layouts. The runtime skips malformed bloc
 updates the forms when navigation replaces the article.
 
 Credentials and custom hosts are scoped to a block even when it is the only one on the page.
+Each HTTP(S) origin (scheme, hostname and port) has independent credentials. Changing only
+the path keeps the current credentials. An OAuth redirect stays bound to the origin selected
+at sign-in, even if the saved host changes before the provider returns.
 The plugin fingerprints the block definition, so moving a block preserves its settings.
 Changing the definition or upgrading from project-wide credentials may require signing in
 and entering a custom host again. Implicit OAuth providers must return the supplied
@@ -162,6 +165,8 @@ and entering a custom host again. Implicit OAuth providers must return the suppl
 For identical fences, add a distinct `sandboxId` to each definition (for example,
 `sandboxId: primary` and `sandboxId: secondary`). Without distinct IDs, identical blocks
 keep independent live forms but cannot restore credentials or hosts across reloads.
+As soon as a duplicate appears, the runtime discards that block's saved credentials for all
+origins and pending OAuth state. Removing the duplicate does not restore them.
 Implicit OAuth is unavailable for these ambiguous blocks. Regenerate older HTML with
 the updated plugin if it contains multiple blocks for the same endpoint.
 

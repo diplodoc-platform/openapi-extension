@@ -7,10 +7,11 @@ import {Button, TextInput, Text as UIKitText} from '@gravity-ui/uikit';
 import {Text, yfmSandbox} from '../plugin/constants';
 
 import {BodyFormData, BodyJson, Column, Params, Result, Security} from './components';
-import {SandboxScope} from './hooks/useAuthSessionStorage';
+import {SandboxScope, createOAuthState} from './hooks/useAuthSessionStorage';
 import {
     collectErrors,
     collectValues,
+    getAuthScope,
     getCustomHost,
     prepareRequest,
     storeCustomHost,
@@ -50,6 +51,22 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
 
     const requestHost = props.customHost ? host.trim() || defaultHost : defaultHost;
     const endpoint = joinEndpoint(requestHost, props.path);
+    const authScope = getAuthScope(props.projectName, endpoint);
+
+    const rememberHost = () => {
+        if (hostStorageKey) {
+            storeCustomHost(hostStorageKey, requestHost);
+        }
+    };
+
+    const startOAuth =
+        scope && authScope
+            ? () => {
+                  // The user can authorize a custom host before submitting the first request.
+                  rememberHost();
+                  return createOAuthState(scope, authScope);
+              }
+            : undefined;
 
     const getRequest = (): SandboxRequest => {
         const values = collectValues(refs) as FormState;
@@ -69,9 +86,9 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
             return;
         }
 
-        if (props.customHost && hostStorageKey) {
+        if (props.customHost) {
             setHost(requestHost);
-            storeCustomHost(hostStorageKey, requestHost);
+            rememberHost();
         }
 
         const {url, ...options} = getRequest();
@@ -132,11 +149,11 @@ export function useSandboxForm(props: SandboxRuntimeProps, onFormat?: () => void
         </>
     );
 
-    return {hostField, parameters, endpoint, getRequest, submit};
+    return {hostField, parameters, endpoint, authScope, startOAuth, getRequest, submit};
 }
 
 export const Sandbox: FC<SandboxRuntimeProps> = (props) => {
-    const {hostField, parameters, submit} = useSandboxForm(props);
+    const {hostField, parameters, authScope, startOAuth, submit} = useSandboxForm(props);
     const [request, setRequest] = useState<Promise<Response> | null>(null);
 
     const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -151,7 +168,14 @@ export const Sandbox: FC<SandboxRuntimeProps> = (props) => {
         <form onSubmit={onSubmit} className={yfmSandbox()}>
             <Column>
                 {hostField}
-                <Security security={props.security} projectName={props.projectName} />
+                {authScope && (
+                    <Security
+                        key={authScope}
+                        security={props.security}
+                        projectName={authScope}
+                        startOAuth={startOAuth}
+                    />
+                )}
                 {parameters}
                 <div>
                     <Button size="l" view="action" type="submit">

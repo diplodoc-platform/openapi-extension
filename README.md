@@ -56,6 +56,8 @@ const {result} = await transform(markdown, {
 ```
 
 The plugin converts `openapi-sandbox` fences into DOM nodes that the runtime can hydrate in browser.
+For fenced blocks the runtime accepts `server` as the base URL. An explicit `host`
+takes precedence. Without either value the request targets the current origin.
 
 ### Includer (OpenAPI → Markdown)
 
@@ -90,6 +92,8 @@ sandbox:
 When embedding the React runtime, pass a DOM element as `drawerTriggerContainer` to
 place the **Test API** button in the host layout. Omitting it or passing `null`
 renders the button at the operation in the article. The legacy sandbox tab ignores this option.
+If a page has several drawers, each button stays beside its operation so readers can tell
+which request it opens. A single drawer can use the external container alongside inline forms.
 
 The panel sends the request from the reader's browser. On a static HTML site,
 a cross-origin API must allow requests from the documentation site's origin
@@ -144,6 +148,12 @@ For details about the processing stages, see:
 ### Runtime (browser UI)
 
 The runtime is exported as `@diplodoc/openapi-extension/runtime`. It renders the interactive UI into `.yfm-openapi-sandbox-js` placeholders produced by the transform plugin.
+
+Mount one `Runtime` per document. Each valid block gets its own form, including repeated
+operations and mixed inline and drawer layouts. On pages with multiple operations, credentials
+and custom hosts are scoped to each block. Implicit OAuth providers must return the supplied
+`state` so the token reaches the initiating form. The runtime skips malformed blocks and
+updates the forms when navigation replaces the article.
 
 The runtime requires Gravity UI UIKit 8 and React/React DOM 18 or 19.
 

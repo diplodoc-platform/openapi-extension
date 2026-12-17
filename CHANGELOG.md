@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.3.1](https://github.com/diplodoc-platform/openapi-extension/compare/v7.3.0...v7.3.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **runtime:** invalidate ambiguous credentials and bind them to API origins ([d62f4c3](https://github.com/diplodoc-platform/openapi-extension/commit/d62f4c31466a09e9b841b2301021ffd109b3b555))
+* **runtime:** keep sandbox credentials stable across navigation ([9d1532b](https://github.com/diplodoc-platform/openapi-extension/commit/9d1532bfa95bde6645790a921e09f924a9934ce6))
+* **runtime:** render each OpenAPI sandbox at its operation ([6e84064](https://github.com/diplodoc-platform/openapi-extension/commit/6e84064f672633ec0613932607c32c9873abf1fa))
+
 ## [7.3.0](https://github.com/diplodoc-platform/openapi-extension/compare/v7.2.0...v7.3.0) (2026-12-09)
 
 

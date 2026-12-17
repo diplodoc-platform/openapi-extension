@@ -2,15 +2,20 @@ import type {SandboxProps} from '../../includer/models';
 
 import {useEffect, useState} from 'react';
 
+import {getCustomHostStorageKey} from '../utils';
+
+import {restoreOAuth} from './useAuthSessionStorage';
+
 const selector = '.yfm-openapi-sandbox-js[data-props]';
 
 type Placeholder = {
     element: HTMLElement;
     encoded: string;
+    scope: string;
     props: Omit<SandboxProps, 'projectName'>;
 };
 
-type Target = Placeholder & {id: number; isolated: boolean; container: HTMLElement};
+type Target = Placeholder & {id: number; temporaryScope?: string; container: HTMLElement};
 
 function portalContainer(element: HTMLElement) {
     // Older inline fences left the div open. Appending a portal there would
@@ -37,14 +42,14 @@ function validList(items: unknown, key: 'name' | 'type') {
     );
 }
 
-function readPlaceholder(element: HTMLElement): Placeholder | undefined {
+function readPlaceholder(element: HTMLElement, projectName: string): Placeholder | undefined {
     const encoded = element.dataset.props;
     if (!encoded) {
         return undefined;
     }
 
     try {
-        const props: Placeholder['props'] & {server?: string} = JSON.parse(
+        const props: Placeholder['props'] & {server?: string; sandboxId?: string} = JSON.parse(
             decodeURIComponent(encoded),
         );
         // Markdown fences use server; the includer supplies host.
@@ -55,13 +60,17 @@ function readPlaceholder(element: HTMLElement): Placeholder | undefined {
             !props.method.trim() ||
             typeof props.path !== 'string' ||
             (host !== undefined && typeof host !== 'string') ||
+            (props.sandboxId !== undefined && typeof props.sandboxId !== 'string') ||
             !params.every((items) => validList(items, 'name')) ||
             !validList(props.security, 'type')
         ) {
             return undefined;
         }
 
-        return {element, encoded, props: {...props, host}};
+        // The portal ID only lasts for this mount. Storage also has to survive a redirect.
+        const operation = getCustomHostStorageKey({...props, projectName});
+        const scope = JSON.stringify([operation, host, props.sandboxId]);
+        return {element, encoded, scope, props: {...props, host}};
     } catch {
         return undefined;
     }
@@ -82,6 +91,16 @@ function affectsSandboxes(record: MutationRecord) {
     );
 }
 
+function countScopes(placeholders: Placeholder[]) {
+    const counts = new Map<string, number>();
+    for (const {scope, props} of placeholders) {
+        if (props.security?.length || props.customHost) {
+            counts.set(scope, (counts.get(scope) ?? 0) + 1);
+        }
+    }
+    return counts;
+}
+
 export function useSandboxTargets() {
     const [targets, setTargets] = useState<Target[]>([]);
 
@@ -90,29 +109,39 @@ export function useSandboxTargets() {
         let nextId = 0;
 
         function refresh() {
+            const projectName =
+                window.__DATA__?.props?.pageProps?.data?.viewerConfigParams?.['project-name'] ??
+                'unknown-project';
             const placeholders = Array.from(
                 document.querySelectorAll<HTMLElement>(selector),
-                readPlaceholder,
+                (element) => readPlaceholder(element, projectName),
             ).filter((entry) => entry !== undefined);
             const next = new Map<HTMLElement, Target>();
-            // A new document must use the same storage slots as a direct page load.
-            if (!placeholders.some(({element}) => current.has(element))) {
-                nextId = 0;
-            }
+            const counts = countScopes(placeholders);
+
             for (const placeholder of placeholders) {
-                const {element, encoded} = placeholder;
+                const {element, encoded, scope} = placeholder;
                 const previous = current.get(element);
-                // Keep both the form and its storage scope stable when siblings move or disappear.
-                const target =
-                    previous?.encoded === encoded
-                        ? previous
-                        : {
-                              ...placeholder,
-                              id: nextId++,
-                              isolated: placeholders.length > 1,
-                              container: previous?.container ?? portalContainer(element),
-                          };
-                next.set(element, target);
+                const duplicate = (counts.get(scope) ?? 0) > 1;
+                if (
+                    previous?.encoded === encoded &&
+                    previous.scope === scope &&
+                    (!duplicate || previous.temporaryScope)
+                ) {
+                    next.set(element, previous);
+                    continue;
+                }
+
+                // Indistinguishable blocks cannot safely reclaim stored credentials after a
+                // reload. Keep their live scopes private even when one of the copies disappears.
+                next.set(element, {
+                    ...placeholder,
+                    id: nextId++,
+                    temporaryScope: duplicate
+                        ? crypto.getRandomValues(new Uint32Array(4)).join('-')
+                        : undefined,
+                    container: previous?.container ?? portalContainer(element),
+                });
             }
 
             for (const [element, target] of current) {
@@ -122,7 +151,9 @@ export function useSandboxTargets() {
             }
 
             current = next;
-            setTargets([...next.values()]);
+            const targets = [...next.values()];
+            restoreOAuth(targets);
+            setTargets(targets);
         }
 
         refresh();

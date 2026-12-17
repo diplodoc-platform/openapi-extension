@@ -4,7 +4,7 @@ import {type FC, useContext, useState} from 'react';
 import {Button, Checkbox, Col, Flex, Row, Text, TextArea} from '@gravity-ui/uikit';
 
 import {yfmSandbox} from '../../plugin/constants';
-import {OAuthScope, createOAuthState} from '../hooks/useAuthSessionStorage';
+import {SandboxScope, createOAuthState} from '../hooks/useAuthSessionStorage';
 
 type SecurityOAuthImplicitProps = V3SecurityOAuthImplicit & {
     close: () => void;
@@ -21,7 +21,7 @@ export const SecurityOAuthImplicit: FC<SecurityOAuthImplicitProps> = (props) => 
         close,
         setAuth,
     } = props;
-    const scope = useContext(OAuthScope);
+    const scope = useContext(SandboxScope);
     const [clientId, setClientId] = useState<string>('');
     const [token, setToken] = useState<string>(initialValue);
     const [selectedScopes, setSelectedScopes] = useState<Record<string, boolean>>({});
@@ -37,13 +37,16 @@ export const SecurityOAuthImplicit: FC<SecurityOAuthImplicitProps> = (props) => 
             setError('Required field!');
             return;
         }
+        if (!scope) {
+            setError('OAuth requires a unique sandboxId for each identical sandbox.');
+            return;
+        }
+
         const url = new URL(authorizationUrl);
         url.searchParams.set('response_type', 'token');
         url.searchParams.set('redirect_uri', window.location.href);
         url.searchParams.set('client_id', clientId);
-        if (scope) {
-            url.searchParams.set('state', createOAuthState(scope));
-        }
+        url.searchParams.set('state', createOAuthState(scope));
 
         Object.entries(selectedScopes).forEach(([scope, isActive]) => {
             if (isActive) {

@@ -8,10 +8,8 @@ import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, assert, beforeEach, expect, it, vi} from 'vitest';
 
+import {fillAuthorization} from '../__tests__/__helpers__/authorization';
 import {transform} from '../plugin';
-
-import {createOAuthState} from './hooks/useAuthSessionStorage';
-import {getCustomHostStorageKey} from './utils';
 
 import {Runtime} from './index';
 
@@ -243,39 +241,229 @@ it('keeps triggers, credentials and requests local to each drawer even for ident
     ]);
 });
 
-it('only applies an implicit OAuth return to the initiating operation', async () => {
-    const secured = {
-        ...operation,
-        method: 'get' as const,
-        security: [
-            {
-                type: 'oauth2',
-                flows: {implicit: {authorizationUrl: 'https://auth.example', scopes: {}}},
-            },
-        ],
-    };
-    const storageKey = getCustomHostStorageKey({...secured, projectName: 'unknown-project'});
-    const state = createOAuthState(JSON.stringify([storageKey, secured.host, 1]));
+const secured = {
+    host: 'https://api.example',
+    method: 'get',
+    path: '/items',
+    security: [
+        {
+            type: 'oauth2',
+            flows: {implicit: {authorizationUrl: 'https://auth.example', scopes: {}}},
+        },
+    ],
+};
+
+async function startOAuth(block: Element): Promise<string | null> {
+    const request = await fillAuthorization(block, 'example-client', 'Request');
+    // Capture the real authorization URL without navigating away from jsdom.
+    let state: string | null = null;
+    const redirect = vi.spyOn(URL.prototype, 'toString').mockImplementation(function (this: URL) {
+        if (this.origin === 'https://auth.example') {
+            state = this.searchParams.get('state');
+            return window.location.href;
+        }
+        return this.href;
+    });
+    try {
+        await act(() => request.click());
+    } finally {
+        redirect.mockRestore();
+    }
+    return state;
+}
+
+async function reloadWithToken(state: string | null, ...blocks: object[]) {
+    assert(state);
+    await act(() => root.render(null));
     window.history.replaceState(
         null,
         '',
         '#access_token=sample&state=' + encodeURIComponent(state),
     );
-    article.innerHTML = renderBlocks(secured, secured);
-    fetch
-        .mockResolvedValueOnce(new Response('first'))
-        .mockResolvedValueOnce(new Response('second'));
-
+    article.innerHTML = renderBlocks(...blocks);
     await renderRuntime();
-    const [first, second] = article.querySelectorAll('form');
-    await act(async () => first.requestSubmit());
-    await act(async () => second.requestSubmit());
+}
 
+async function submitForms() {
+    fetch.mockClear().mockImplementation(async () => new Response('ok'));
+    for (const form of article.querySelectorAll('form')) {
+        await act(async () => form.requestSubmit());
+    }
+    return fetch.mock.calls.map(([, options]) =>
+        new Headers(options?.headers).get('Authorization'),
+    );
+}
+
+it.each([
+    ['different paths', {path: '/alpha'}, {path: '/beta'}],
+    [
+        'different examples',
+        {headers: [{name: 'X-Panel', in: 'header', example: 'A'}]},
+        {headers: [{name: 'X-Panel', in: 'header', example: 'B'}]},
+    ],
+    ['explicit IDs', {sandboxId: 'first'}, {sandboxId: 'second'}],
+] as const)(
+    'restores OAuth to the initiating block after reordering %s',
+    async (_, left, right) => {
+        const first = {...secured, ...left};
+        const second = {...secured, ...right};
+        article.innerHTML = renderBlocks(first, second);
+        await renderRuntime();
+        const block = article.children[1];
+        await act(async () => article.prepend(block));
+        const state = await startOAuth(block);
+
+        await reloadWithToken(state, second, first);
+
+        expect(await submitForms()).toEqual(['Bearer sample', null]);
+        expect(window.location.hash).toBe('');
+    },
+);
+
+it('restores only the second matching operation when the markup does not move', async () => {
+    const first = {...secured, sandboxId: 'first'};
+    const second = {...secured, sandboxId: 'second'};
+    article.innerHTML = renderBlocks(first, second);
+    await renderRuntime();
+    const state = await startOAuth(article.children[1]);
+
+    await reloadWithToken(state, first, second);
+
+    expect(await submitForms()).toEqual([null, 'Bearer sample']);
     expect(window.location.hash).toBe('');
-    expect(fetch.mock.calls.map(([, options]) => options?.headers)).toEqual([
-        {},
-        {Authorization: 'Bearer sample'},
+});
+
+it('requires distinct sandbox IDs before redirecting identical copies', async () => {
+    article.innerHTML = renderBlocks(secured, secured);
+    await renderRuntime();
+
+    expect(await startOAuth(article.children[1])).toBeNull();
+    expect(document.body.textContent).toContain('unique sandboxId');
+});
+
+it('isolates identical copies added after the first form was authorized', async () => {
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    const state = await startOAuth(article.children[0]);
+    await reloadWithToken(state, secured);
+    expect(await submitForms()).toEqual(['Bearer sample']);
+
+    await act(async () => article.insertAdjacentHTML('beforeend', renderBlocks(secured)));
+    expect(await submitForms()).toEqual([null, null]);
+    await act(async () => article.children[0].remove());
+    expect(await submitForms()).toEqual([null]);
+});
+
+it('discards the token if the initiating block became ambiguous during OAuth', async () => {
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    const state = await startOAuth(article.children[0]);
+
+    await reloadWithToken(state, secured, secured);
+
+    expect(await submitForms()).toEqual([null, null]);
+    expect(window.location.hash).toBe('');
+});
+
+it('ignores a foreign OAuth state and only consumes a matching one once', async () => {
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    const state = await startOAuth(article.children[0]);
+    assert(state);
+
+    await reloadWithToken(state + '-foreign', secured);
+    expect(await submitForms()).toEqual([null]);
+    expect(window.location.hash).toContain('foreign');
+
+    await reloadWithToken(state, secured);
+    expect(await submitForms()).toEqual(['Bearer sample']);
+    expect(window.location.hash).toBe('');
+
+    await reloadWithToken(state, secured);
+    expect(window.location.hash).toContain('access_token=sample');
+});
+
+it('restores a custom host and API key to the same drawer after reordering', async () => {
+    const first = {
+        ...drawer,
+        customHost: true,
+        sandboxId: 'first',
+        security: [{type: 'apiKey', in: 'header', name: 'X-Key'}],
+    };
+    const second = {...first, sandboxId: 'second'};
+    async function openDrawer(index: number) {
+        const triggers = article.querySelectorAll<HTMLButtonElement>('[aria-haspopup="dialog"]');
+        await act(() => triggers[index].click());
+        const form = document.querySelector<HTMLFormElement>('.g-drawer_open form');
+        assert(form);
+        return form;
+    }
+    article.innerHTML = renderBlocks(first, second);
+    fetch.mockImplementation(async () => new Response('ok'));
+    await renderRuntime();
+    const form = await openDrawer(1);
+    await enter(form, '[type=password]', 'second-key');
+    await enter(form, '[name=host]', 'https://second.example');
+    await act(async () => form.requestSubmit());
+
+    await act(() => root.render(null));
+    article.innerHTML = renderBlocks(second, first);
+    await renderRuntime();
+    fetch.mockClear();
+    for (const index of [0, 1]) {
+        const current = await openDrawer(index);
+        await act(async () => current.requestSubmit());
+        await act(() => current.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click());
+    }
+    expect(fetch.mock.calls).toEqual([
+        ['https://second.example/items/initial', {method: 'get', headers: {'X-Key': 'second-key'}}],
+        ['https://api.example/items/initial', {method: 'get', headers: {}}],
     ]);
+});
+
+it('keeps the first block isolated when another block is added after mount', async () => {
+    sessionStorage.setItem('unknown-project_type', 'oauth2');
+    sessionStorage.setItem('unknown-project_value', 'project-token');
+    const sibling = {...secured, path: '/second'};
+    article.innerHTML = renderBlocks(secured);
+    await renderRuntime();
+    const form = article.querySelector('form');
+    await act(async () => article.insertAdjacentHTML('beforeend', renderBlocks(sibling)));
+    expect(article.querySelector('form')).toBe(form);
+    expect(await submitForms()).toEqual([null, null]);
+
+    const state = await startOAuth(article.children[0]);
+    await reloadWithToken(state, secured, sibling);
+    expect(await submitForms()).toEqual(['Bearer sample', null]);
+    await act(async () => article.children[1].remove());
+    expect(await submitForms()).toEqual(['Bearer sample']);
+});
+
+it('displays the submitted drawer endpoint with one slash at the host boundary', async () => {
+    article.innerHTML = renderBlocks({
+        presentation: 'drawer',
+        host: 'https://api.example/',
+        path: '/users',
+        method: 'get',
+        customHost: true,
+    });
+    await renderRuntime();
+    await act(() => article.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')?.click());
+    const form = document.querySelector<HTMLFormElement>('.g-drawer_open form');
+    assert(form);
+    const label = form.querySelector('pre code');
+    fetch.mockImplementation(async () => new Response('ok'));
+
+    for (const [host, expected] of [
+        ['https://api.example/', 'https://api.example/users'],
+        ['https://custom.example/v1///', 'https://custom.example/v1/users'],
+    ]) {
+        await enter(form, '[name=host]', host);
+        await act(async () => form.requestSubmit());
+        const url = fetch.mock.calls.at(-1)?.[0];
+        expect(url).toBe(expected);
+        expect(label?.textContent).toBe('GET ' + url);
+    }
 });
 
 it('reconciles replaced articles and changed data and removes portals on unmount', async () => {

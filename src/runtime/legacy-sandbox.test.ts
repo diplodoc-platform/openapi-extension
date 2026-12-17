@@ -9,6 +9,8 @@ import {act, createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {fillAuthorization} from '../__tests__/__helpers__/authorization';
+
 import {Runtime} from './index';
 
 let root: Root;
@@ -51,14 +53,14 @@ describe('published sandbox pages', () => {
             .mockResolvedValue(Response.json({saved: true}));
         const onRequestResult = vi.fn();
         vi.stubGlobal('fetch', fetch);
-        sessionStorage.setItem('unknown-project_type', 'apiKey');
-        sessionStorage.setItem('unknown-project_value', 'test-key');
 
         const form = await openPage('editItem-5.3.0.html', {onRequestResult});
         expect(form.querySelector<HTMLInputElement>('[name="host"]')?.value).toBe(
             'https://api.example',
         );
 
+        const save = await fillAuthorization(form, 'test-key', 'Save');
+        await act(() => save.click());
         await act(() => form.requestSubmit());
 
         expect(fetch).toHaveBeenCalledExactlyOnceWith(
@@ -79,6 +81,19 @@ describe('published sandbox pages', () => {
             path: 'items/{id}',
             statusCode: 200,
         });
+    });
+
+    it('does not send credentials from an unrelated legacy project session', async () => {
+        sessionStorage.setItem('unknown-project_type', 'apiKey');
+        sessionStorage.setItem('unknown-project_value', 'project-key');
+        const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response('ok'));
+        vi.stubGlobal('fetch', fetch);
+
+        const form = await openPage('editItem-5.3.0.html');
+        await act(() => form.requestSubmit());
+
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch.mock.calls[0][1]?.headers).not.toHaveProperty('X-API-Key');
     });
 
     it('reports a rejected request without an HTTP status', async () => {

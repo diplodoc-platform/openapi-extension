@@ -67,6 +67,12 @@ The includer entry point is exported as `@diplodoc/openapi-extension/includer`. 
 - Resolve and normalize references
 - Generate Markdown pages for endpoints and schema sections
 
+Parameter tables show only explicit examples. A parameter's `example` or named
+`examples` values take precedence over examples in its schema, including a referenced
+schema. The includer preserves `0`, `false` and `null` and does not fetch `externalValue` URLs.
+Plain string fields no longer get a placeholder example. Request and response
+bodies still include generated JSON samples.
+
 The `sandbox` option accepts `host` and `customHost`. YFM preset variables in `host` are
 resolved while the pages are generated. Set `customHost: true` to show a host input in each
 sandbox. Submitting a request or starting implicit OAuth saves the selected host per project,

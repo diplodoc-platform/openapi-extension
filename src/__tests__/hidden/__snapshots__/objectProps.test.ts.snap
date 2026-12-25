@@ -52,8 +52,6 @@ _luminosityClass_{.json-schema-reset .json-schema-property}
 **Type**: string
 
 Morgan-Keenan luminosity class for this star
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 ||
@@ -63,8 +61,6 @@ _name_{.json-schema-reset .json-schema-property}
 **Type**: string
 
 Name of this star
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 |#{.json-schema-properties}
@@ -150,8 +146,6 @@ _requestField_{.json-schema-reset .json-schema-property}
 **Type**: [requestField](#entity-requestField)
 
 Field visible only for request
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 ||
@@ -161,8 +155,6 @@ _visibleField_{.json-schema-reset .json-schema-property}
 **Type**: [visibleField](#entity-visibleField)
 
 Always visible field
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 |#{.json-schema-properties}
@@ -177,8 +169,6 @@ Always visible field
 
 **Type**: string
 
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
-
 </div>
 
 <div class="openapi-entity">
@@ -189,8 +179,6 @@ Field visible only for request
 
 **Type**: string
 
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
-
 </div>
 
 <div class="openapi-entity">
@@ -200,8 +188,6 @@ _Example:_{.json-schema-reset .json-schema-example} \`example\`
 Field visible only for response
 
 **Type**: string
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 
 </div>
 
@@ -235,8 +221,6 @@ _responseField_{.json-schema-reset .json-schema-property}
 **Type**: [responseField](#entity-responseField)
 
 Field visible only for response
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 ||
@@ -246,8 +230,6 @@ _visibleField_{.json-schema-reset .json-schema-property}
 **Type**: [visibleField](#entity-visibleField)
 
 Always visible field
-
-_Example:_{.json-schema-reset .json-schema-example} \`example\`
 {.table-cell}
 ||
 |#{.json-schema-properties}

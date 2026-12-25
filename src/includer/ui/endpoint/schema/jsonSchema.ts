@@ -79,6 +79,8 @@ export interface SchemaRenderOptions {
     writeOnly?: boolean;
     /** Skip the Examples block entirely. */
     suppressExamples?: boolean;
+    /** Show authored examples only, preferring local values over referenced ones. */
+    explicitExamplesOnly?: boolean;
     /** Prevents `renderTitle` from emitting the title (used for nested objects/combinators). */
     suppressTitle?: boolean;
     /** Hides the deprecated warning banner for the current schema. */
@@ -130,6 +132,8 @@ export class RenderContext {
 
     suppressExamples: boolean;
 
+    explicitExamplesOnly: boolean;
+
     suppressTitle: boolean;
 
     suppressDeprecatedWarning: boolean;
@@ -155,6 +159,7 @@ export class RenderContext {
         this.ref = options.ref ?? (() => undefined);
         this.readOnly = options.readOnly ?? false;
         this.writeOnly = options.writeOnly ?? false;
+        this.explicitExamplesOnly = options.explicitExamplesOnly ?? false;
         this.suppressExamples = options.suppressExamples ?? false;
         this.suppressTitle = options.suppressTitle ?? false;
         this.suppressDeprecatedWarning = options.suppressDeprecatedWarning ?? false;
@@ -172,6 +177,7 @@ export class RenderContext {
             ref: this.ref,
             readOnly: overrides?.readOnly ?? this.readOnly,
             writeOnly: overrides?.writeOnly ?? this.writeOnly,
+            explicitExamplesOnly: overrides?.explicitExamplesOnly ?? this.explicitExamplesOnly,
             suppressExamples: overrides?.suppressExamples ?? this.suppressExamples,
             suppressTitle: overrides?.suppressTitle ?? this.suppressTitle,
             suppressDeprecatedWarning:
@@ -191,6 +197,7 @@ export class RenderContext {
             ref: this.ref,
             readOnly: this.readOnly,
             writeOnly: this.writeOnly,
+            explicitExamplesOnly: this.explicitExamplesOnly,
             suppressExamples: this.suppressExamples,
             suppressTitle: this.suppressTitle,
             suppressDeprecatedWarning: this.suppressDeprecatedWarning,

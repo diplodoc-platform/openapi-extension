@@ -18,8 +18,6 @@ describe('renderSchema - miscellaneous', () => {
 
           Простая строка
 
-          _Example:_{.json-schema-reset .json-schema-example} \`example\`
-
           ---
         `);
     });
@@ -36,8 +34,6 @@ describe('renderSchema - miscellaneous', () => {
           **Type**: string | null
 
           Строка или null
-
-          _Example:_{.json-schema-reset .json-schema-example} \`example\`
         `);
     });
 
@@ -104,6 +100,7 @@ describe('renderSchema - miscellaneous', () => {
         const schema: JSONSchema = {
             type: 'string',
             description: 'Персонализированное описание',
+            example: 'demo',
         };
 
         const content = renderSchema(schema, {
@@ -119,7 +116,7 @@ describe('renderSchema - miscellaneous', () => {
 
           Персонализированное описание
 
-          _Пример:_{.json-schema-reset .json-schema-example} \`example\`
+          _Пример:_{.json-schema-reset .json-schema-example} \`demo\`
         `);
     });
 

@@ -25,7 +25,6 @@ const PATTERN_EXAMPLES: Record<string, string> = {
     '^[0-9]{5}$': '12345',
     '^[0-9]{5}(-[0-9]{4})?$': '12345-6789',
     '^[A-Z]{2}[0-9]{5}$': 'AB12345',
-    '^[a-z]+$': 'example',
     '^[A-Z]+$': 'EXAMPLE',
     '^[0-9]+$': '123',
     '^[a-zA-Z0-9]+$': 'abc123',
@@ -204,22 +203,6 @@ function ensureUniqueValue(base: unknown, index: number): unknown {
     return base;
 }
 
-function hasStringEnum(schema: JSONSchema, context: RenderContext): boolean {
-    let found = false;
-
-    traverseSchemaRefs(schema, context.ref, (current) => {
-        if (found) {
-            return;
-        }
-
-        if (Array.isArray(current.enum) && current.enum.length > 0) {
-            found = current.enum.every((value) => typeof value === 'string');
-        }
-    });
-
-    return found;
-}
-
 function pickDirectExample(schema: JSONSchema, useDefaultConst: boolean): unknown | undefined {
     if (schema.example !== undefined) {
         return schema.example;
@@ -335,19 +318,18 @@ function generateFromCombinators(
     return undefined;
 }
 
-function generateStringExample(schema: JSONSchema): string {
-    let value: string;
+function stringSample(schema: JSONSchema) {
+    return (
+        (schema.pattern ? generatePatternExample(schema.pattern) : undefined) ??
+        (schema.format ? FORMAT_SAMPLES[schema.format] : undefined)
+    );
+}
 
-    if (schema.pattern) {
-        const patternExample = generatePatternExample(schema.pattern);
-        value =
-            patternExample ??
-            (schema.format ? FORMAT_SAMPLES[schema.format] : undefined) ??
-            'example';
-    } else {
-        const format = schema.format ? FORMAT_SAMPLES[schema.format] : undefined;
-        value = format ?? 'example';
-    }
+function generateStringExample(
+    schema: JSONSchema,
+    sample = stringSample(schema) ?? 'example',
+): string {
+    let value = sample;
 
     const min = schema.minLength ?? 0;
     const max = schema.maxLength;
@@ -577,65 +559,68 @@ export function formatExample(value: unknown): string {
     return `\`${String(value)}\``;
 }
 
-export function collectExamples(context: RenderContext, schema: JSONSchema) {
+function collectExplicitExamples(context: RenderContext, schema: JSONSchema) {
     const collector = createCollector();
+    const localOverride =
+        context.explicitExamplesOnly &&
+        (schema.example !== undefined || schema.examples !== undefined);
 
-    traverseSchemaRefs(schema, context.ref, (current) => {
-        if (current.example !== undefined) {
+    traverseSchemaRefs(schema, context.ref, (current, {refId}) => {
+        if (refId && localOverride) {
+            return;
+        }
+
+        const values = Array.isArray(current.examples) ? current.examples : [];
+        for (const value of [current.example, ...values]) {
             if (
                 inferType(current) === 'object' &&
-                current.example &&
-                typeof current.example === 'object' &&
-                !Array.isArray(current.example)
+                value &&
+                typeof value === 'object' &&
+                !Array.isArray(value)
             ) {
                 addExample(
                     collector,
-                    sanitizeObjectExample(
-                        current.example as Record<string, unknown>,
-                        current,
-                        context,
-                    ),
+                    sanitizeObjectExample(value as Record<string, unknown>, current, context),
                 );
             } else {
-                addExample(collector, current.example);
-            }
-        }
-
-        if (Array.isArray(current.examples)) {
-            for (const value of current.examples) {
-                if (
-                    inferType(current) === 'object' &&
-                    value &&
-                    typeof value === 'object' &&
-                    !Array.isArray(value)
-                ) {
-                    addExample(
-                        collector,
-                        sanitizeObjectExample(value as Record<string, unknown>, current, context),
-                    );
-                } else {
-                    addExample(collector, value);
-                }
+                addExample(collector, value);
             }
         }
     });
 
-    if (collector.list.length === 0) {
-        const schemaType = inferType(schema);
+    return collector.list;
+}
 
-        // For simple scalar schemas that only have `default`, we don't want to
-        // synthesize an additional example – the default block is enough.
-        if (schema.default !== undefined && schemaType !== 'object' && schemaType !== 'array') {
-            return collector.list;
-        }
-
-        const generated = generateExample(schema, context);
-        if (generated !== undefined) {
-            addExample(collector, generated);
-        }
+export function collectExamples(
+    context: RenderContext,
+    schema: JSONSchema,
+    mode: 'body' | 'field' = 'body',
+) {
+    const explicit = collectExplicitExamples(context, schema);
+    if (explicit.length || context.explicitExamplesOnly) {
+        return explicit;
     }
 
-    return collector.list;
+    const type = inferType(schema);
+    if (schema.default !== undefined && type !== 'object' && type !== 'array') {
+        return [];
+    }
+
+    if (mode === 'field' && type === 'string') {
+        const sample = stringSample(schema);
+        return sample && !schema.enum && schema.const === undefined
+            ? [generateStringExample(schema, sample)]
+            : [];
+    }
+
+    // References and combinators can produce structured samples even without a type.
+    // Generic scalar placeholders belong only in generated bodies.
+    const generated = generateExample(schema, context);
+    if (mode === 'field' && (generated === null || typeof generated !== 'object')) {
+        return [];
+    }
+
+    return generated === undefined ? [] : [generated];
 }
 
 export function renderExamples(schema: JSONSchema, context: RenderContext): string {
@@ -643,17 +628,7 @@ export function renderExamples(schema: JSONSchema, context: RenderContext): stri
         return '';
     }
 
-    const schemaType = inferType(schema);
-
-    if (schemaType === 'boolean' || schemaType === 'number' || schemaType === 'integer') {
-        return '';
-    }
-
-    if ((schemaType === 'string' || schemaType === undefined) && hasStringEnum(schema, context)) {
-        return '';
-    }
-
-    const examples = collectExamples(context, schema).map(formatExample);
+    const examples = collectExamples(context, schema, 'field').map(formatExample);
 
     if (examples.length === 0) {
         return '';

@@ -36,7 +36,11 @@ export function renderParameters(
 
         const schema = parametersToSchema(filteredParams);
 
-        content.push(title(3)(heading), render.table(schema, 'write'), ...render.refs('write'));
+        content.push(
+            title(3)(heading),
+            render.table(schema, 'write', {explicitExamplesOnly: true}),
+            ...render.refs('write'),
+        );
     }
 
     return block(content);
@@ -49,7 +53,7 @@ function parametersToSchema(params: Dereference<OpenAPIV3.ParameterObject>[]) {
             acc.properties[param.name] = {
                 ...(param.schema || {}),
                 description: merge('description', param, param.schema),
-                example: merge('example', param, param.schema),
+                ...parameterExamples(param),
                 // @ts-ignore
                 default: valuable('default', param, param.schema),
                 deprecated: Boolean(valuable('deprecated', param, param.schema)),
@@ -64,6 +68,23 @@ function parametersToSchema(params: Dereference<OpenAPIV3.ParameterObject>[]) {
         },
         {type: 'object'} as Dereference<OpenAPIV3.SchemaObject>,
     );
+}
+
+function parameterExamples(param: Dereference<OpenAPIV3.ParameterObject>) {
+    // Parameter examples override both example keywords on the schema.
+    if (param.example !== undefined) {
+        return {example: param.example, examples: undefined};
+    }
+
+    if (param.examples) {
+        const examples = Object.values(param.examples)
+            .map((entry) => entry.value)
+            .filter((value) => value !== undefined);
+
+        return {example: undefined, examples};
+    }
+
+    return {};
 }
 
 function merge<K extends string>(prop: K, ...sources: (Partial<Record<K, string>> | undefined)[]) {

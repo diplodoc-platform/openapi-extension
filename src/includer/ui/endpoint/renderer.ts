@@ -42,7 +42,11 @@ export class Renderer {
         this.ctx = ctx;
     }
 
-    table = (schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject, mode: RenderMode) => {
+    table = (
+        schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject,
+        mode: RenderMode,
+        options: Pick<SchemaRenderOptions, 'explicitExamplesOnly'> = {},
+    ) => {
         if (this.ctx.refs.isReference(schema)) {
             const ref = this._resolveRef(schema.$ref, mode);
             this.renderedRefs.add(schema.$ref + '-' + mode);
@@ -51,11 +55,11 @@ export class Renderer {
         }
 
         return this._renderSchema(schema as Dereference<OpenAPIV3.SchemaObject>, mode, {
+            ...options,
             ref: (refId) => this._resolveRef(refId, mode),
             renderSchema: (schema, options) => {
                 return this._renderSchema(schema as OpenAPIV3.SchemaObject, mode, {
                     ...(options || {}),
-                    // suppressExamples: true,
                     expandType: false,
                     blocks: ['...'],
                 });

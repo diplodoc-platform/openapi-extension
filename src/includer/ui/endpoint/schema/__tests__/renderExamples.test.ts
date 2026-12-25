@@ -175,6 +175,18 @@ describe('renderExamples', () => {
         `);
     });
 
+    it('keeps explicit numeric examples and drops duplicates', () => {
+        const schema: JSONSchema = {type: 'integer', examples: [0, 42, 0]};
+
+        expect(renderExamples(schema, createContext()).match(/`\d+`/g)).toEqual(['`0`', '`42`']);
+    });
+
+    it('renders an explicit example even when an enum is present', () => {
+        const schema: JSONSchema = {type: 'string', enum: ['a', 'b'], example: 'b'};
+
+        expect(renderExamples(schema, createContext())).toContain('`b`');
+    });
+
     it('skips examples for boolean schemas', () => {
         const schema: JSONSchema = {type: 'boolean'};
 

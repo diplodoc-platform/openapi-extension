@@ -39,8 +39,6 @@ _accessToken_{.json-schema-reset .json-schema-property}
 **Type**: string
 
 Access token
-
-_Example:_{.json-schema-reset .json-schema-example} \`\`
 {.table-cell}
 ||
 |#{.json-schema-properties}
@@ -111,8 +109,6 @@ _name_{.json-schema-reset .json-schema-property}
 **Type**: string
 
 Name for the requested star
-
-_Example:_{.json-schema-reset .json-schema-example} \`\`
 {.table-cell}
 ||
 |#{.json-schema-properties}

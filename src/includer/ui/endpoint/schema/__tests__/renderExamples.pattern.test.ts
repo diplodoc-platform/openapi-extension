@@ -117,7 +117,7 @@ describe('renderExamples - pattern support', () => {
         expect(result).toContain('user@example.com');
     });
 
-    it('falls back to generic example when pattern and format are not recognized', () => {
+    it('omits the placeholder for an unrecognized pattern', () => {
         const schema: JSONSchema = {
             type: 'string',
             pattern: '^(?!.*bad).*$', // Complex pattern without known format
@@ -125,8 +125,7 @@ describe('renderExamples - pattern support', () => {
 
         const result = renderExamples(schema, createContext());
 
-        // Should fall back to 'example'
-        expect(result).toContain('example');
+        expect(result).toBe('');
     });
 
     it('prefers explicit example over pattern', () => {

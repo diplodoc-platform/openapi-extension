@@ -82,7 +82,11 @@ export async function includer(run: Run, params: OpenApiIncluderParams, tocPath:
             dereference: {
                 // @see /adr/ADR-001-swagger-ref-resolution.md
                 excludedPathMatcher: (path: string) => {
-                    return path.match('/components/schemas') || path.endsWith('/schema');
+                    // A key named "schema" in an examples map is an Example Object.
+                    return (
+                        path.includes('/components/schemas') ||
+                        (path.endsWith('/schema') && !path.endsWith('/examples/schema'))
+                    );
                 },
                 onDereference: (
                     path: string,

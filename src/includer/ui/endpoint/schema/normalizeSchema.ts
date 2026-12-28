@@ -15,6 +15,8 @@ export interface NormalizeOptions {
      * Required for propagating metadata such as `deprecated` from referenced schemas.
      */
     resolveRef?: RefResolver;
+    /** Keep visibility metadata until both tables and examples have been rendered. */
+    preserveHiddenProperties?: boolean;
 }
 
 function definedEntries(schema: JSONSchema): Array<[string, unknown]> {
@@ -112,11 +114,12 @@ function normalizeConditional(schema: JSONSchema): JSONSchema {
 
 /**
  * Applies normalization to each entry of a schema map (e.g., `properties`, `patternProperties`).
- * Filters out entries with `x-hidden: true`.
+ * Filters out hidden entries unless needed for example visibility.
  */
 function normalizeSchemaMap(
     map: Record<string, JSONSchema> | undefined,
     options: NormalizeOptions,
+    preserveHidden = false,
 ): Record<string, JSONSchema> | undefined {
     if (!map) {
         return undefined;
@@ -125,6 +128,10 @@ function normalizeSchemaMap(
     const normalizedEntries = Object.entries(map).map(([key, value]) => {
         return [key, normalizeSchema(value, options)] as const;
     });
+
+    if (preserveHidden) {
+        return Object.fromEntries(normalizedEntries);
+    }
 
     const filtered = Object.fromEntries(
         normalizedEntries.filter(([, value]) => value['x-hidden'] !== true),
@@ -251,7 +258,11 @@ function normalizeCombinators(schema: JSONSchema, options: NormalizeOptions): JS
 function normalizeNestedSchemas(schema: JSONSchema, options: NormalizeOptions): JSONSchema {
     let result = schema;
 
-    const properties = normalizeSchemaMap(result.properties, options);
+    const properties = normalizeSchemaMap(
+        result.properties,
+        options,
+        options.preserveHiddenProperties,
+    );
     if (properties) {
         result = {
             ...result,
@@ -380,7 +391,6 @@ export function normalizeSchema(schema: JSONSchema, options: NormalizeOptions = 
     normalized = markVisibilityFromRefs(normalized, options.resolveRef);
 
     // Normalize nested schemas (properties, patternProperties, additionalProperties, items)
-    // This filters out properties with x-hidden: true
     normalized = normalizeNestedSchemas(normalized, options);
 
     // Softly infer `type: 'object'` for schemas that clearly behave like objects

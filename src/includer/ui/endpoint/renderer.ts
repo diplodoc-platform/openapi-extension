@@ -129,6 +129,7 @@ export class Renderer {
         });
         const normalized = normalizeSchema(schema as JSONSchema, {
             resolveRef: (refId) => this._resolveRef(refId, mode),
+            preserveHiddenProperties: true,
         });
         const examples = collectExamples(context, normalized);
 

@@ -2,7 +2,7 @@ import type {JSONSchema, RenderContext} from './jsonSchema';
 
 import {block, code, cut} from '../../common';
 
-import {decorate, traverseSchemaRefs} from './utils';
+import {decorate, has, overridesSchemaExamples, traverseSchemaRefs} from './utils';
 import {normalizeSchema} from './normalizeSchema';
 
 const FORMAT_SAMPLES: Record<string, string> = {
@@ -256,7 +256,10 @@ function resolveRefExample(
         return undefined;
     }
 
-    const normalized = normalizeSchema(resolved.schema, {resolveRef: context.ref});
+    const normalized = normalizeSchema(resolved.schema, {
+        resolveRef: context.ref,
+        preserveHiddenProperties: true,
+    });
     return generateExampleInternal(normalized, context, state);
 }
 
@@ -428,20 +431,72 @@ function generateObjectExample(
     return Object.keys(result).length > 0 ? result : {};
 }
 
-function sanitizeObjectExample(
-    value: Record<string, unknown>,
+function sanitizeExample(
+    value: unknown,
     schema: JSONSchema,
     context: RenderContext,
-): Record<string, unknown> {
+    seenRefs = new Set<string>(),
+): unknown {
+    if (value === undefined) {
+        return undefined;
+    }
+
+    let result: unknown = value;
+    traverseSchemaRefs(
+        schema,
+        context.ref,
+        (current) => {
+            if (!isPropertyVisible(current, context)) {
+                result = undefined;
+                return;
+            }
+
+            result = sanitizeChildren(result, current, context);
+            // All variants constrain the same value. Nested properties start a new traversal.
+            for (const variant of current.allOf ?? []) {
+                result = sanitizeExample(result, variant, context, seenRefs);
+            }
+        },
+        seenRefs,
+    );
+
+    return result;
+}
+
+function sanitizeChildren(value: unknown, schema: JSONSchema, context: RenderContext): unknown {
+    if (!value || typeof value !== 'object') {
+        return value;
+    }
+
+    if (Array.isArray(value)) {
+        const {items} = schema;
+        if (!items) {
+            return value;
+        }
+
+        return value
+            .map((item, index) => {
+                const child = Array.isArray(items) ? items[index] : items;
+                return child ? sanitizeExample(item, child, context) : item;
+            })
+            .filter((item) => item !== undefined);
+    }
+
     if (!schema.properties) {
         return value;
     }
 
-    const sanitized: Record<string, unknown> = {...value};
-
+    const sanitized = {...value} as Record<string, unknown>;
     for (const [key, property] of Object.entries(schema.properties)) {
-        if (!isPropertyVisible(property, context)) {
+        if (!has(sanitized, key)) {
+            continue;
+        }
+
+        const child = sanitizeExample(sanitized[key], property, context);
+        if (child === undefined) {
             delete sanitized[key];
+        } else {
+            sanitized[key] = child;
         }
     }
 
@@ -490,8 +545,8 @@ function generateExampleInternal(
     if (direct !== undefined) {
         const type = inferType(schema);
 
-        if (type === 'object' && direct && typeof direct === 'object' && !Array.isArray(direct)) {
-            return sanitizeObjectExample(direct as Record<string, unknown>, schema, context);
+        if (direct && typeof direct === 'object') {
+            return sanitizeExample(direct, schema, context);
         }
 
         // Respect declared type when direct example has different JS type.
@@ -561,9 +616,7 @@ export function formatExample(value: unknown): string {
 
 function collectExplicitExamples(context: RenderContext, schema: JSONSchema) {
     const collector = createCollector();
-    const localOverride =
-        context.explicitExamplesOnly &&
-        (schema.example !== undefined || schema.examples !== undefined);
+    const localOverride = overridesSchemaExamples(schema, context);
 
     traverseSchemaRefs(schema, context.ref, (current, {refId}) => {
         if (refId && localOverride) {
@@ -572,19 +625,7 @@ function collectExplicitExamples(context: RenderContext, schema: JSONSchema) {
 
         const values = Array.isArray(current.examples) ? current.examples : [];
         for (const value of [current.example, ...values]) {
-            if (
-                inferType(current) === 'object' &&
-                value &&
-                typeof value === 'object' &&
-                !Array.isArray(value)
-            ) {
-                addExample(
-                    collector,
-                    sanitizeObjectExample(value as Record<string, unknown>, current, context),
-                );
-            } else {
-                addExample(collector, value);
-            }
+            addExample(collector, sanitizeExample(value, schema, context));
         }
     });
 
@@ -601,15 +642,24 @@ export function collectExamples(
         return explicit;
     }
 
-    const type = inferType(schema);
-    if (schema.default !== undefined && type !== 'object' && type !== 'array') {
+    let field = schema;
+    if (mode === 'field' && schema.$ref) {
+        traverseSchemaRefs(schema, context.ref, (current) => {
+            if (current !== schema) {
+                field = {...current, ...field};
+            }
+        });
+    }
+
+    const type = inferType(field);
+    if (field.default !== undefined && type !== 'object' && type !== 'array') {
         return [];
     }
 
     if (mode === 'field' && type === 'string') {
-        const sample = stringSample(schema);
-        return sample && !schema.enum && schema.const === undefined
-            ? [generateStringExample(schema, sample)]
+        const sample = stringSample(field);
+        return sample && !field.enum && field.const === undefined
+            ? [generateStringExample(field, sample)]
             : [];
     }
 

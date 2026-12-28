@@ -2,6 +2,8 @@ import type {JSONSchema, RenderContext} from './jsonSchema';
 
 import {block, cut} from '../../common';
 
+import {overridesSchemaExamples} from './utils';
+
 type CombinatorLabelKey = keyof RenderContext['i18n']['combinators'];
 
 function buildCombinatorTitle(
@@ -38,7 +40,6 @@ function renderCombinatorList(
     const items = variants
         .map((variant) => {
             // Suppress title and table headers in variant rendering
-            // Examples should be rendered for each variant (and in nested schemas)
             // Use expandType: 'titled' to render type label before expanded content
             const variantContext = context.clone({
                 suppressTitle: false,
@@ -92,9 +93,13 @@ export function renderCombinators(schema: JSONSchema, context: RenderContext): s
         return '';
     }
 
+    const variants = overridesSchemaExamples(schema, context)
+        ? context.clone({suppressExamples: true})
+        : context;
+
     return block([
-        renderOneOf(schema, context),
-        renderAllOf(schema, context),
-        renderAnyOf(schema, context),
+        renderOneOf(schema, variants),
+        renderAllOf(schema, variants),
+        renderAnyOf(schema, variants),
     ]);
 }

@@ -109,9 +109,25 @@ describe('parameter examples', () => {
         {kind: 'inline', schema: recordSchema},
         {kind: 'referenced', schema: DocumentBuilder.ref('Record')},
         {kind: 'allOf', schema: {allOf: [DocumentBuilder.ref('Record')]}},
+        {
+            kind: 'oneOf',
+            schema: {oneOf: [DocumentBuilder.ref('Record'), {type: 'string' as const}]},
+        },
+        {kind: 'anyOf', schema: {anyOf: [recordSchema, {type: 'string' as const}]}},
     ])('filters named examples against the $kind schema', async ({schema}) => {
         const value = {label: 'visible', id: 17, internal: 'hidden'};
         const table = await renderParameter({schema, examples: {sample: {value}}});
+
+        expect(table).toContain('"label": "visible"');
+        expect(table).not.toContain('"internal"');
+        expect(table).not.toContain('"id"');
+    });
+
+    it('filters named dictionary examples without declared properties', async () => {
+        const table = await renderParameter({
+            schema: {type: 'object', additionalProperties: DocumentBuilder.ref('Record')},
+            examples: {sample: {value: {first: {label: 'visible', id: 17, internal: 'hidden'}}}},
+        });
 
         expect(table).toContain('"label": "visible"');
         expect(table).not.toContain('"internal"');

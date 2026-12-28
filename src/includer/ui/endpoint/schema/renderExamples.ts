@@ -431,6 +431,34 @@ function generateObjectExample(
     return Object.keys(result).length > 0 ? result : {};
 }
 
+// A literal tag can rule out an alternative without validating the whole example.
+// For ambiguous examples keep the visibility restrictions of all possible variants.
+function matchesExampleTags(value: unknown, variant: JSONSchema, context: RenderContext): boolean {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return true;
+    }
+
+    const record = value as Record<string, unknown>;
+    let matches = true;
+    traverseSchemaRefs(variant, context.ref, ({properties}) => {
+        for (const [key, property] of Object.entries(properties ?? {})) {
+            if (!has(record, key) || typeof record[key] === 'object') {
+                continue;
+            }
+
+            if (
+                (property.const !== undefined && property.const !== record[key]) ||
+                (property.enum && !property.enum.includes(record[key]))
+            ) {
+                matches = false;
+                return;
+            }
+        }
+    });
+
+    return matches;
+}
+
 function sanitizeExample(
     value: unknown,
     schema: JSONSchema,
@@ -452,9 +480,23 @@ function sanitizeExample(
             }
 
             result = sanitizeChildren(result, current, context);
-            // All variants constrain the same value. Nested properties start a new traversal.
+
             for (const variant of current.allOf ?? []) {
                 result = sanitizeExample(result, variant, context, seenRefs);
+            }
+
+            for (const variants of [current.oneOf, current.anyOf]) {
+                if (!variants) {
+                    continue;
+                }
+
+                const matching = variants.filter((variant) =>
+                    matchesExampleTags(value, variant, context),
+                );
+                // Unknown tags must not bypass visibility filtering.
+                for (const variant of matching.length ? matching : variants) {
+                    result = sanitizeExample(result, variant, context, seenRefs);
+                }
             }
         },
         seenRefs,
@@ -482,13 +524,16 @@ function sanitizeChildren(value: unknown, schema: JSONSchema, context: RenderCon
             .filter((item) => item !== undefined);
     }
 
-    if (!schema.properties) {
+    const {properties, additionalProperties} = schema;
+    const fallback = typeof additionalProperties === 'object' ? additionalProperties : undefined;
+    if (!properties && !fallback) {
         return value;
     }
 
     const sanitized = {...value} as Record<string, unknown>;
-    for (const [key, property] of Object.entries(schema.properties)) {
-        if (!has(sanitized, key)) {
+    for (const key of Object.keys(sanitized)) {
+        const property = has(properties, key) ? properties[key] : fallback;
+        if (!property) {
             continue;
         }
 

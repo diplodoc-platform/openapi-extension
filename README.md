@@ -71,7 +71,9 @@ Parameter tables show only explicit examples. A parameter's `example` or named
 `examples` values take precedence over examples in its schema, including a referenced
 schema. The includer preserves `0`, `false` and `null` and does not fetch `externalValue` URLs.
 Object examples omit hidden properties, read-only request fields and write-only response
-fields, including in nested arrays. Plain string fields no longer get a placeholder example. Request and response
+fields. This also applies to nested arrays, dictionary values described by
+`additionalProperties` and variants of `allOf`, `oneOf` and `anyOf`.
+Plain string fields no longer get a placeholder example. Request and response
 bodies still include generated JSON samples.
 
 The `sandbox` option accepts `host` and `customHost`. YFM preset variables in `host` are

@@ -1,4 +1,4 @@
-import type {JSONSchema, RefResolver, ResolvedRef} from './jsonSchema';
+import type {JSONSchema, RefResolver, RenderContext, ResolvedRef} from './jsonSchema';
 
 export function has<T, K extends keyof T>(
     object: T | null | undefined,
@@ -96,13 +96,13 @@ export function traverseSchemaRefs(
     schema: JSONSchema | undefined,
     resolver: RefResolver,
     visitor: (current: JSONSchema, info: RefVisitInfo) => void,
+    seenRefs = new Set<string>(),
 ): void {
     if (!schema) {
         return;
     }
 
     const stack: Array<{node: JSONSchema; refId?: string}> = [{node: schema}];
-    const seenRefs = new Set<string>();
 
     while (stack.length > 0) {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -124,4 +124,11 @@ export function traverseSchemaRefs(
             stack.push({node: resolved.schema, refId: node.$ref});
         }
     }
+}
+
+export function overridesSchemaExamples(schema: JSONSchema, context: RenderContext): boolean {
+    return (
+        context.explicitExamplesOnly &&
+        (schema.example !== undefined || schema.examples !== undefined)
+    );
 }

@@ -65,7 +65,10 @@ function resolveBlocks(blocks: RenderBlock[] | undefined): RenderBlock[] {
 
 export function renderSchema(schema: JSONSchema, options: RenderOptions = {}): string {
     const {before = '', after = ''} = options;
-    const normalized = normalizeSchema(schema, {resolveRef: options.ref});
+    const normalized = normalizeSchema(schema, {
+        resolveRef: options.ref,
+        preserveHiddenProperties: true,
+    });
     const context = new RenderContext({
         renderSchema,
         isRoot: true,

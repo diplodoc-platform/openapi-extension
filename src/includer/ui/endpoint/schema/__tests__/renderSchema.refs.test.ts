@@ -6,6 +6,44 @@ import dedent from 'ts-dedent';
 import {renderSchema} from '../index';
 
 describe('renderSchema - references', () => {
+    it.each([
+        {format: 'uuid', sample: '123e4567-e89b-12d3-a456-426614174000'},
+        {pattern: '^[0-9]{5}$', sample: '12345'},
+    ])(
+        'keeps the same field sample through a reference for $sample',
+        ({sample, ...constraints}) => {
+            const schema = {type: 'string', ...constraints};
+            const options = {ref: (href: string) => ({href, schema}), readOnly: true};
+            const field = renderSchema({$ref: '#/defs/Identifier'}, options);
+
+            expect(field).toContain(`\`${sample}\``);
+            expect(field.split('_Example:_')[1]).toEqual(
+                renderSchema(schema, options).split('_Example:_')[1],
+            );
+        },
+    );
+
+    it('filters a response example through a reference without changing the source', () => {
+        const example = {id: 42, password: 'secret', internal: 'private'};
+        const schema = {
+            type: 'object',
+            properties: {
+                id: {readOnly: true},
+                password: {writeOnly: true},
+                internal: {'x-hidden': true},
+            },
+        };
+        const content = renderSchema(
+            {$ref: '#/defs/User', example},
+            {ref: (href) => ({href, schema}), readOnly: true},
+        );
+
+        expect(content).toContain('"id": 42');
+        expect(content).not.toContain('secret');
+        expect(content).not.toContain('private');
+        expect(example).toEqual({id: 42, password: 'secret', internal: 'private'});
+    });
+
     it('uses ref callback to format $ref label', () => {
         const ref = vi.fn((refId: string) => ({
             label: refId.split('/').pop() ?? refId,

@@ -4,16 +4,26 @@ import {describe, expect, it} from 'vitest';
 
 import {DocumentBuilder, run} from './__helpers__/run';
 
+const recordSchema = {
+    type: 'object',
+    properties: {
+        label: {type: 'string'},
+        internal: {type: 'string', 'x-hidden': true},
+        id: {type: 'integer', readOnly: true},
+    },
+} as const;
+
 async function renderParameter(parameter: Partial<OpenAPIV3.ParameterObject>) {
     const spec = new DocumentBuilder('example-test')
         .component('Limit', {type: 'integer', example: 99})
+        .component('Record', recordSchema)
         .parameter({name: 'input', in: 'query', ...parameter})
         .response(200, {description: 'OK'})
         .build();
 
     const files = await run(spec);
 
-    const page = files.match('example-test');
+    const page = files.match('example-test').split('<div class="openapi-entity">')[0];
 
     return page.slice(page.indexOf('#|'), page.lastIndexOf('|#'));
 }
@@ -76,8 +86,57 @@ describe('parameter examples', () => {
         expect(table.match(/`\d+`/g)).toEqual(['`0`', '`42`']);
     });
 
-    it('handles schema example arrays and named references in OpenAPI 3.1', async () => {
-        const files = await run(`
+    it.each(['allOf', 'oneOf', 'anyOf'])(
+        'overrides %s examples in the parameter row',
+        async (key) => {
+            const table = await renderParameter({
+                schema: {[key]: [DocumentBuilder.ref('Limit')]},
+                example: 42,
+            });
+
+            expect(table).toContain('[Limit](#entity-Limit)');
+            expect(table.match(/`\d+`/g)).toEqual(['`42`']);
+        },
+    );
+
+    it('keeps variant examples if the parameter has no override', async () => {
+        const table = await renderParameter({schema: {allOf: [DocumentBuilder.ref('Limit')]}});
+
+        expect(table).toContain('`99`');
+    });
+
+    it.each([
+        {kind: 'inline', schema: recordSchema},
+        {kind: 'referenced', schema: DocumentBuilder.ref('Record')},
+        {kind: 'allOf', schema: {allOf: [DocumentBuilder.ref('Record')]}},
+    ])('filters named examples against the $kind schema', async ({schema}) => {
+        const value = {label: 'visible', id: 17, internal: 'hidden'};
+        const table = await renderParameter({schema, examples: {sample: {value}}});
+
+        expect(table).toContain('"label": "visible"');
+        expect(table).not.toContain('"internal"');
+        expect(table).not.toContain('"id"');
+    });
+
+    it('filters nested array items without dropping undeclared properties', async () => {
+        const table = await renderParameter({
+            schema: {
+                type: 'object',
+                properties: {items: {type: 'array', items: DocumentBuilder.ref('Record')}},
+            },
+            example: {items: [{label: 'visible', id: 17, internal: 'hidden', extra: 0}]},
+        });
+
+        expect(table).toContain('"label": "visible"');
+        expect(table).toContain('"extra": 0');
+        expect(table).not.toContain('"internal"');
+        expect(table).not.toContain('"id"');
+    });
+
+    it.each(['disabled', 'schema'])(
+        'resolves a named example "%s" in OpenAPI 3.1',
+        async (name) => {
+            const files = await run(`
 openapi: 3.1.0
 info: {title: API, version: 1.0.0}
 components:
@@ -95,18 +154,19 @@ paths:
           in: query
           schema: {type: boolean, examples: [true]}
           examples:
-            disabled: {$ref: '#/components/examples/off'}
+            ${name}: {$ref: '#/components/examples/off'}
       responses:
         '200': {description: OK}
 `);
 
-        const page = files.match('sample');
+            const page = files.match('sample');
 
-        expect(page).toContain('`0`');
-        expect(page).toContain('`42`');
-        expect(page).toContain('`false`');
-        expect(page).not.toContain('`true`');
-    });
+            expect(page).toContain('`0`');
+            expect(page).toContain('`42`');
+            expect(page).toContain('`false`');
+            expect(page).not.toContain('`true`');
+        },
+    );
 
     it('preserves structured examples and omits external values', async () => {
         const table = await renderParameter({

@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.3.2](https://github.com/diplodoc-platform/openapi-extension/compare/v7.3.1...v7.3.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **includer:** filter example fields in alternatives and dictionary values ([27a773a](https://github.com/diplodoc-platform/openapi-extension/commit/27a773a123c8f3a222d58d8732463a5c934d5ccc))
+* **includer:** preserve explicit parameter examples and omit scalar placeholders ([c11d59b](https://github.com/diplodoc-platform/openapi-extension/commit/c11d59bd96413e3cd1269009f487cefac5f54b33))
+* **includer:** respect example overrides and visibility across schema references ([776b029](https://github.com/diplodoc-platform/openapi-extension/commit/776b029cd273f749b45daebbcff0cda7d6a43050))
+
 ## [7.3.1](https://github.com/diplodoc-platform/openapi-extension/compare/v7.3.0...v7.3.1) (2026-12-17)
 
 
